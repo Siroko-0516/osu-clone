@@ -71,8 +71,9 @@ try {
         await page.screenshot({path:resolve(artifacts,`mode-${mode}.png`)});
         if(mode===3) {
             // Exercise real keyboard edges through the original mania judgement path.
-            const until=Date.now()+5000;
-            while(Date.now()<until) {
+            // Software rendering can leave the ruleset clock several seconds behind audio.
+            const until=Date.now()+30000;
+            while(Date.now()<until && !(await page.locator(".gameplay-result").isVisible())) {
                 for(const key of ['d','f','j','k'])await page.keyboard.down(key);
                 await page.waitForTimeout(75);
                 for(const key of ['d','f','j','k'])await page.keyboard.up(key);
