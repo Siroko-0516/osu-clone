@@ -4,41 +4,64 @@
 
 .difficulty-actions{display:flex;gap:3px}.difficulty-list .preview-button{min-width:34px;padding:8px;border-left:1px solid #ffffff24;color:#e974ae}
 
-/* Rhythm Deck navigation and session summary */
-.session-brand {background:transparent;border:0;padding:8px 0;font-size:20px;letter-spacing:-.04em}
-.session-brand span {color:#ff8a73;letter-spacing:1px}
-.deck,.gameplay-result {
- position:relative;isolation:isolate;overflow:hidden;
- background:radial-gradient(ellipse at 95% 30%,#3b306b,transparent 65%),linear-gradient(120deg,#211e33,#161323);
- border:1px solid #ffffff20;border-radius:26px;padding:clamp(24px,5vw,70px);
-}
-.deck {display:flex;align-items:center;min-height:min(62vh,590px)}
-.deck-copy {position:relative}
-.deck h1 {font-size:clamp(60px,8vw,116px);line-height:.89;letter-spacing:-.075em;margin:30px 0;font-weight:900}
-.deck h1 span,.deck .eyebrow,.finish-head .eyebrow,.resume-card small {color:#ffa888}
-.deck-meta,.deck-help {color:#c5bddc;margin:22px 0}
-.deck .button-row,.gameplay-result .button-row {display:flex;gap:10px;flex-wrap:wrap}
-.deck button,.deck .import-button,.gameplay-result button {min-height:50px;padding:12px 21px;border-radius:13px;background:#292439;border:1px solid #ffffff33}
-.deck .primary,.gameplay-result .primary {color:#1f1426;background:#ffab88;font-weight:800}
-.deck button:hover,.deck .import-button:hover,.gameplay-result button:hover {background:#fff;color:#191422}
-.record-art {position:absolute;z-index:-1;width:53%;aspect-ratio:1;right:-5%;top:50%;transform:translateY(-50%) rotate(-32deg);border-radius:50%;box-shadow:0 0 90px #9c74ff40,inset 0 0 0 4px #201935;background:repeating-radial-gradient(#ffffff0d 0 1px,transparent 2px 6px),conic-gradient(#121023,#635388,#1a142b 23%,#130f20 44%,#584474,#191428 70%,#131024)}
-.record-art i {position:absolute;inset:27%;border-radius:50%;background:radial-gradient(circle,#171327 5%,transparent 5.5%),repeating-linear-gradient(0deg,#ff947c 0 8%,#991e5700 8% 10%),linear-gradient(#ffcb96,#bc4a8d);box-shadow:0 0 0 12px #0f0b1b}
-.resume-card {display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-top:18px;padding:24px;border-radius:18px;overflow-wrap:anywhere}
-.resume-card small {display:block;letter-spacing:.14em;margin-bottom:8px}
-.finish-head {display:flex;gap:clamp(16px,4vw,44px);align-items:center;overflow-wrap:anywhere}
-.rank-stamp {display:grid;place-items:center;flex:none;min-width:clamp(82px,12vw,150px);aspect-ratio:1;border-radius:28%;font-weight:900;font-size:clamp(36px,6vw,78px);color:#21172b;background:linear-gradient(145deg,#ffeab0,#ff867f);transform:rotate(-6deg)}
-.score-comparison,.judgement-list {display:flex;gap:12px;flex-wrap:wrap;color:#90f3dd}
-.judgement-list {margin:22px 0;color:inherit;gap:8px}
-.judgement-list div {background:#100e1c88;flex:1 1 120px;padding:14px;border-radius:12px;overflow-wrap:anywhere}
-.judgement-list small {display:block;color:#c4bdd6;margin-bottom:6px}
-.judgement-list strong {font-size:23px}
+/* Offline adaptation of the horizontal ButtonArea and expanding logo. */
+.session-brand{padding:6px;border:0;background:none;font-size:19px}
+.session-brand span{color:#ff74ae}
+.deck{position:relative;isolation:isolate;overflow:hidden;min-height:510px;height:66vh;border-radius:18px;background:radial-gradient(ellipse at 72% 90%,#f0658e80,transparent 52%),radial-gradient(ellipse at 25% 10%,#766ddd9c,transparent 65%),linear-gradient(145deg,#2a203f,#20182e)}
+.deck:before,.menu-disc:before{content:"";position:absolute;inset:0;background:linear-gradient(60deg,#fff1 25%,transparent 25%) 0 0/56px 98px,linear-gradient(-60deg,#fff1 25%,transparent 25%) 28px 49px/56px 98px;pointer-events:none}
+.ticker,.menu-hint{position:absolute;left:0;right:0;background:#15122288;font-size:13px;padding:17px 24px}
+.ticker{top:0;display:flex;justify-content:space-between;letter-spacing:.06em}
+.menu-hint{bottom:0;text-align:center;margin:0}
+.menu-disc{position:absolute;z-index:2;top:50%;left:50%;width:min(38vh,34%,360px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:clamp(6px,.8vw,13px) solid white;background:#f464a5;box-shadow:0 0 0 12px #fff2,0 0 0 25px #fff1,0 16px 52px #26142d80;overflow:hidden;transition:left .6s cubic-bezier(.16,1,.3,1),width .6s,box-shadow .3s;padding:0;container-type:inline-size}
+.menu-disc span{position:relative;font:bold italic 35cqw/1 system-ui;letter-spacing:-.09em;padding-right:.09em}
+.menu-disc:hover{background:#ff76b6;box-shadow:0 0 0 17px #fff3,0 0 0 36px #fff1,0 0 70px #ff87c885}
+.expanded .menu-disc{left:22%;width:min(32vh,28%,310px)}
+.ribbon{display:flex;position:absolute;top:50%;left:0;right:0;transform:translateY(-50%);background:#292832e6;justify-content:flex-start;padding-left:35%;animation:open-ribbon .4s cubic-bezier(.16,1,.3,1)}
+.ribbon button,.ribbon .import-button{min-width:0;flex:0 1 140px;display:grid;place-content:center;justify-items:center;gap:4px;height:100px;transform:skew(-12deg);border-radius:0;border:0;color:white;font-weight:700;background:#6644cc;padding:5px;transition:filter .18s}
+.ribbon b{font:32px/1.2 system-ui;transition:transform .25s}
+.ribbon .import-button{background:#ad7700}
+.ribbon .menu-browse{background:#698807}
+.ribbon .menu-options{background:#555}
+.ribbon .menu-back{background:#333a5e}
+.ribbon :is(button,.import-button):hover{filter:brightness(1.28)}
+.ribbon :is(button,.import-button):hover b{transform:translateY(-5px) scale(1.13)}
+.ribbon input{height:100%}
+@keyframes open-ribbon{from{clip-path:inset(49% 0)}to{clip-path:inset(0)}}
+.resume-card{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin-top:16px;padding:18px}
+.resume-card span{overflow-wrap:anywhere}
+.resume-card small{display:block;color:#ffaacc;letter-spacing:.1em;margin-bottom:6px}
+.deck-help{text-align:center;color:#b9afca}
+footer{flex-wrap:wrap;gap:12px}
+footer details{min-width:0;max-width:100%}
+.licence{white-space:pre-wrap;overflow-wrap:anywhere;color:#cdc4da}
+/* Expanded ranking panel and graded accuracy dial. */
+.gameplay-result{margin:20px auto;max-width:570px;text-align:center;background:linear-gradient(#444,#333);border:0;border-radius:20px;box-shadow:0 20px 70px #0006;padding:24px}
+.finish-head{padding:22px;background:#0003;margin:-24px -24px 20px;border-radius:20px 20px 0 0;overflow-wrap:anywhere}
+.finish-head h1{font-size:clamp(24px,4vw,34px);margin-bottom:8px}
+@property --arc{syntax:"<angle>";inherits:false;initial-value:0deg}
+.rank-stamp{position:relative;width:clamp(144px,23vh,240px);aspect-ratio:1;margin:18px auto;display:grid;place-items:center;background:#27272a;border-radius:50%;box-shadow:0 6px 18px #0004}
+.rank-stamp:before,.rank-stamp:after{position:absolute;content:"";inset:0;border-radius:50%}
+.rank-stamp:before{background:linear-gradient(#7cf6ff,#baffa9);--arc:var(--fill);mask:conic-gradient(black var(--arc),transparent 0);animation:gauge-fill 3s .45s cubic-bezier(.16,1,.3,1) both}
+.rank-stamp:after{background:var(--marks);mask:radial-gradient(closest-side,transparent 81%,black 82%)}
+.rank-stamp strong{position:relative;display:grid;place-items:center;width:80%;aspect-ratio:1;border-radius:50%;background:#333;font:bold italic clamp(58px,11vh,100px)/1 system-ui;color:#fff;text-shadow:0 3px 10px #0006}
+@keyframes gauge-fill{from{--arc:0deg}to{--arc:var(--fill)}}
+.gameplay-result .result-grid{grid-template-columns:1fr 1fr;margin:12px 0;gap:12px}
+.result-grid>div:first-child{grid-column:1/-1}
+.result-grid>div:first-child strong{font-size:clamp(32px,6vw,56px);letter-spacing:.04em}
+.result-grid small,.judgement-list small{color:#ddd}
+.score-comparison,.judgement-list,.gameplay-result .button-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.score-comparison{color:#baffa9;font-size:14px}
+.judgement-list{margin:18px 0}
+.judgement-list div{flex:1 1 90px;border-radius:10px;background:#242426;padding:12px 6px;overflow-wrap:anywhere}
+.judgement-list small{display:block;margin-bottom:4px}
+.judgement-list strong{font-size:22px;color:#7cf6ff}
 @media(max-width:760px){
- .app-header {flex-wrap:wrap;margin-bottom:18px}
- .deck {min-height:420px;align-items:flex-end}
- .record-art {top:20%;right:-22%;width:82%;opacity:.55}
- .deck h1 {text-shadow:0 4px 22px #161221}
- .finish-head h1 {font-size:24px}
- .gameplay-result {padding:20px}
- .gameplay-result .result-grid {grid-template-columns:1fr 1fr}
- .result-grid strong {font-size:21px}
+ .app-header{flex-wrap:wrap;gap:12px;margin-bottom:16px}
+ .menu-disc{width:min(60%,32vh)}
+ .expanded .menu-disc{top:32%;left:50%;width:min(42%,22vh)}
+ .ribbon{top:66%;padding:0 10px;justify-content:center}
+ .ribbon button,.ribbon .import-button{font-size:12px;height:82px}
+ .ticker,.menu-hint{padding:15px 10px;font-size:11px}
+ .gameplay-result .button-row button{padding:10px;font-size:13px}
 }
+@media(prefers-reduced-motion:reduce){.rank-stamp:before,.ribbon,.menu-disc{animation:none;transition:none}}
