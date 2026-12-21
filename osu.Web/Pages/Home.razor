@@ -1,4 +1,5 @@
 @page "/"
+@using osu.Game.Scoring
 @using osu.Game
 @using osu.Game.Rulesets.Osu
 @using osu.Game.Rulesets.Mania
@@ -32,19 +33,30 @@
 
     @if (showHome && !showSettings && !showPlayfield && !Diagnostics)
     {
-        <section class="deck" aria-label="Start menu" lang="ko">
-            <div class="record-art" aria-hidden="true"><i></i></div>
-            <div class="deck-copy">
-                <p class="eyebrow">LOCAL SESSION &nbsp; / &nbsp; 04 MODES</p>
-                <h1>Rhythm<br />Deck<span>.</span></h1>
-                <p class="deck-meta">@(beatmapCatalog?.Sets.Count ?? 0)곡 &nbsp; · &nbsp; 플레이 기록 @savedScores.Count 개</p>
-                <div class="button-row">
-                    <button class="primary enter-songs" @onclick="OpenLibrary" disabled="@Busy">곡 선택 &nbsp; →</button>
-                    <label class="import-button">＋ .osz 가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
-                    <button @onclick="ToggleSettings" disabled="@Busy">키 설정</button>
+        @* Browser adaptation of Screens/Menu/ButtonSystem and ButtonArea. *@
+        <section class="deck @(menuExpanded ? "expanded" : "")" aria-label="Start menu" lang="ko" @onkeydown="MenuShortcut">
+            <div class="ticker"><span>♫ &nbsp; LOCAL PLAY</span><span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
+            <button class="menu-disc" aria-label="메뉴 열기 또는 닫기" aria-expanded="@menuExpanded" autofocus disabled="@Busy" @onclick="ToggleMenu">
+                <span>beat!</span>
+            </button>
+            @if (menuExpanded)
+            {
+                <div class="ribbon" @key="soloMenu">
+                    @if (soloMenu)
+                    {
+                        <button class="enter-songs" @onclick="OpenLibrary" disabled="@Busy"><b>♟</b>솔로</button>
+                        <button class="menu-back" @onclick="() => soloMenu = false" disabled="@Busy"><b>↩</b>뒤로</button>
+                    }
+                    else
+                    {
+                        <button class="menu-play" @onclick="() => soloMenu = true" disabled="@Busy"><b>▶</b>플레이</button>
+                        <label class="import-button"> <b>＋</b>가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+                        <button class="menu-browse" @onclick="OpenLibrary" disabled="@Busy"><b>♫</b>곡 목록</button>
+                        <button class="menu-options" @onclick="ToggleSettings" disabled="@Busy"><b>⚙</b>설정</button>
+                    }
                 </div>
-                @if (importingBeatmap) { <p role="status">@beatmapImportStatus</p> }
-            </div>
+            }
+            <p class="menu-hint" role="status">@(importingBeatmap ? beatmapImportStatus : menuExpanded ? "P  플레이  ·  B  곡 목록  ·  O  설정  ·  Esc  뒤로" : "가운데 버튼을 누르거나 P를 눌러 시작하세요")</p>
         </section>
         @if (savedScores.FirstOrDefault() is { } last && beatmapCatalog?.Beatmaps.FirstOrDefault(item => item.Id == last.BeatmapId) is { } recent)
         {
@@ -134,12 +146,15 @@
     {
         <section class="gameplay-result" aria-label="Play results" role="status">
             <div class="finish-head">
-                <div class="rank-stamp" aria-label="Rank">@gameplayResult.Rank</div>
+
                 <div>
                     <p class="eyebrow">SESSION RESULT &nbsp; / &nbsp; @BindingEditorTitle</p>
                     <h1>@selectedBeatmap?.Metadata.Title</h1>
                     <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty</span>
                 </div>
+            </div>
+            <div class="rank-stamp" aria-label="Rank" style="@GaugeStyle(gameplayResult)">
+                <strong>@(gameplayResult.Rank is "X" or "XH" ? "SS" : gameplayResult.Rank)</strong>
             </div>
             <div class="result-grid"><div><small>SCORE</small><strong>@gameplayResult.Score.ToString("N0")</strong></div><div><small>ACCURACY</small><strong>@gameplayResult.Accuracy.ToString("P2")</strong></div><div><small>MAX COMBO</small><strong>@(gameplayResult.Combo)×</strong></div></div>
             <div class="score-comparison">
@@ -216,7 +231,26 @@
             <div><dt>Runtime</dt><dd>@gameStatus</dd></div><div><dt>Renderer</dt><dd>@rendererStatus</dd></div><div><dt>Frames</dt><dd>@gameFrameCount</dd></div><div><dt>Input</dt><dd>@inputStatus</dd></div><div><dt>Storage</dt><dd>@fileStatus</dd></div><div><dt>Catalogue</dt><dd>@beatmapCatalogStatus</dd></div>
         </dl></section>
     }
-    <footer>Browser port · Original rulesets · Local play <span>@(game is null ? "Starting…" : "Player ready")</span></footer>
+    <footer><details><summary>Credits · MIT</summary><p>Web adaptation · Rhythm Deck</p><pre class="licence">Copyright (c) 2025 ppy Pty Ltd &lt;contact@@ppy.sh&gt;.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+</pre></details>Browser port · Original rulesets · Local play <span>@(game is null ? "Starting…" : "Player ready")</span></footer>
 </main>
 
 @code {
@@ -225,9 +259,36 @@
 
     private bool Original => !Diagnostics;
     private bool showHome = true;
+    private bool menuExpanded;
+    private bool soloMenu;
+    private void ToggleMenu()
+    {
+        menuExpanded = !menuExpanded;
+        soloMenu = false;
+    }
+
+    private async Task MenuShortcut(KeyboardEventArgs key)
+    {
+        if (Busy || key.Repeat || key.AltKey || key.CtrlKey || key.MetaKey) return;
+        switch (key.Code)
+        {
+            case "KeyP":
+                if (soloMenu) await OpenLibrary();
+                else { menuExpanded = true; soloMenu = true; }
+                break;
+            case "KeyB": await OpenLibrary(); break;
+            case "KeyO": await ToggleSettings(); break;
+            case "Escape":
+                if (soloMenu) soloMenu = false;
+                else menuExpanded = false;
+                break;
+        }
+    }
+
     private async Task OpenHome()
     {
         await OpenLibrary();
+        menuExpanded = soloMenu = false;
         showHome = true;
     }
     private async Task PlayRecent(osu.Game.Database.Persistence.BeatmapSnapshot recent)
@@ -350,7 +411,22 @@
     private WebAudioTrack? songPreview;
     private bool loadingDifficulty;
     private PlayResult? gameplayResult;
-    private sealed record PlayResult(string Difficulty, long Score, double Accuracy, int Combo, string Rank, Dictionary<string, int> Counts, long? Previous);
+    private sealed record PlayResult(string Difficulty, long Score, double Accuracy, int Combo, string Rank, Dictionary<string, int> Counts, long? Previous, double[] Cutoffs);
+
+    // Adapted from Screens/Ranking/Expanded/Accuracy/AccuracyCircle.cs.
+    private static string GaugeStyle(PlayResult result)
+    {
+        const double halfGap = 1.0 / 360;
+        double target = result.Accuracy;
+        foreach (double mark in result.Cutoffs)
+            if (Math.Abs(target - mark) < halfGap)
+                target = mark + (target >= mark ? halfGap : -halfGap);
+        target = result.Rank is "X" or "XH" ? 1 : Math.Clamp(target, 0, 0.99 - halfGap);
+        string marks = string.Join(", ", result.Cutoffs.Select(mark =>
+            FormattableString.Invariant($"transparent {mark * 360 - 1}deg, #333 {mark * 360 - 1}deg {mark * 360 + 1}deg, transparent {mark * 360 + 1}deg")));
+        return FormattableString.Invariant($"--fill:{target * 360}deg;--marks:conic-gradient({marks})");
+    }
+
     private readonly HashSet<string> hydratedPaths = new(StringComparer.Ordinal);
 
     private void ReleaseHydratedFiles()
@@ -1000,7 +1076,8 @@
                         score.Rank.Value.ToString(),
                         score.Statistics.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key.ToString(), pair => pair.Value),
                         savedScores.Where(item => item.BeatmapId == selectedDifficulty?.Id)
-                            .Select(item => (long?)item.TotalScore).Max());
+                            .Select(item => (long?)item.TotalScore).Max(),
+                        new[] { ScoreRank.C, ScoreRank.B, ScoreRank.A, ScoreRank.S }.Select(rank => score.AccuracyCutoffFromRank(rank)).ToArray());
                     scoreSaveStatus = "";
                     completed.GameplayState.HasPassed = true;
                     game.PauseGameplay();
