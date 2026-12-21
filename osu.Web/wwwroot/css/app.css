@@ -3,3 +3,42 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .difficulty-actions{display:flex;gap:3px}.difficulty-list .preview-button{min-width:34px;padding:8px;border-left:1px solid #ffffff24;color:#e974ae}
+
+/* Rhythm Deck navigation and session summary */
+.session-brand {background:transparent;border:0;padding:8px 0;font-size:20px;letter-spacing:-.04em}
+.session-brand span {color:#ff8a73;letter-spacing:1px}
+.deck,.gameplay-result {
+ position:relative;isolation:isolate;overflow:hidden;
+ background:radial-gradient(ellipse at 95% 30%,#3b306b,transparent 65%),linear-gradient(120deg,#211e33,#161323);
+ border:1px solid #ffffff20;border-radius:26px;padding:clamp(24px,5vw,70px);
+}
+.deck {display:flex;align-items:center;min-height:min(62vh,590px)}
+.deck-copy {position:relative}
+.deck h1 {font-size:clamp(60px,8vw,116px);line-height:.89;letter-spacing:-.075em;margin:30px 0;font-weight:900}
+.deck h1 span,.deck .eyebrow,.finish-head .eyebrow,.resume-card small {color:#ffa888}
+.deck-meta,.deck-help {color:#c5bddc;margin:22px 0}
+.deck .button-row,.gameplay-result .button-row {display:flex;gap:10px;flex-wrap:wrap}
+.deck button,.deck .import-button,.gameplay-result button {min-height:50px;padding:12px 21px;border-radius:13px;background:#292439;border:1px solid #ffffff33}
+.deck .primary,.gameplay-result .primary {color:#1f1426;background:#ffab88;font-weight:800}
+.deck button:hover,.deck .import-button:hover,.gameplay-result button:hover {background:#fff;color:#191422}
+.record-art {position:absolute;z-index:-1;width:53%;aspect-ratio:1;right:-5%;top:50%;transform:translateY(-50%) rotate(-32deg);border-radius:50%;box-shadow:0 0 90px #9c74ff40,inset 0 0 0 4px #201935;background:repeating-radial-gradient(#ffffff0d 0 1px,transparent 2px 6px),conic-gradient(#121023,#635388,#1a142b 23%,#130f20 44%,#584474,#191428 70%,#131024)}
+.record-art i {position:absolute;inset:27%;border-radius:50%;background:radial-gradient(circle,#171327 5%,transparent 5.5%),repeating-linear-gradient(0deg,#ff947c 0 8%,#991e5700 8% 10%),linear-gradient(#ffcb96,#bc4a8d);box-shadow:0 0 0 12px #0f0b1b}
+.resume-card {display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-top:18px;padding:24px;border-radius:18px;overflow-wrap:anywhere}
+.resume-card small {display:block;letter-spacing:.14em;margin-bottom:8px}
+.finish-head {display:flex;gap:clamp(16px,4vw,44px);align-items:center;overflow-wrap:anywhere}
+.rank-stamp {display:grid;place-items:center;flex:none;min-width:clamp(82px,12vw,150px);aspect-ratio:1;border-radius:28%;font-weight:900;font-size:clamp(36px,6vw,78px);color:#21172b;background:linear-gradient(145deg,#ffeab0,#ff867f);transform:rotate(-6deg)}
+.score-comparison,.judgement-list {display:flex;gap:12px;flex-wrap:wrap;color:#90f3dd}
+.judgement-list {margin:22px 0;color:inherit;gap:8px}
+.judgement-list div {background:#100e1c88;flex:1 1 120px;padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.judgement-list small {display:block;color:#c4bdd6;margin-bottom:6px}
+.judgement-list strong {font-size:23px}
+@media(max-width:760px){
+ .app-header {flex-wrap:wrap;margin-bottom:18px}
+ .deck {min-height:420px;align-items:flex-end}
+ .record-art {top:20%;right:-22%;width:82%;opacity:.55}
+ .deck h1 {text-shadow:0 4px 22px #161221}
+ .finish-head h1 {font-size:24px}
+ .gameplay-result {padding:20px}
+ .gameplay-result .result-grid {grid-template-columns:1fr 1fr}
+ .result-grid strong {font-size:21px}
+}
