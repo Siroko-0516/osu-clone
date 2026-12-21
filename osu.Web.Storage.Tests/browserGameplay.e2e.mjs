@@ -32,6 +32,9 @@ page.on('console',message=>{if(message.type()==='error') console.error('BROWSER:
 try {
     await page.goto(`http://127.0.0.1:${server.address().port}`, {waitUntil:'networkidle',timeout:120000});
     await page.getByText('Player ready', {exact:true}).waitFor({timeout:120000});
+    await page.getByLabel('Start menu',{exact:true}).waitFor();
+    await page.screenshot({path:resolve(artifacts,'menu.png'),fullPage:true});
+    await page.locator('.enter-songs').click();
     await checkRendererPixels(page);
     await page.screenshot({path:resolve(artifacts,'library.png'),fullPage:true});
     // Menu navigation must not be swallowed by the game input bridge.
@@ -75,6 +78,8 @@ try {
             (await import('/js/browserHost.js?v=16-render-recovery')).playerDiagnostics()));
         // Completion must reach results both with misses and with keyboard input.
         await page.getByLabel('Play results',{exact:true}).waitFor({timeout:45000});
+        assert.ok((await page.locator('.rank-stamp').innerText()).trim());
+        assert.equal(await page.locator('.play-section').isVisible(),false);
         await page.getByText('Saved to this browser.',{exact:true}).waitFor();
         if(mode===3) {
             const score=Number((await page.locator('.result-grid strong').first().innerText()).replaceAll(',',''));
@@ -93,6 +98,7 @@ try {
         await page.screenshot({path:resolve(artifacts,`failure-mode-${mode}.png`),fullPage:true});
         await page.reload({waitUntil:'networkidle'});
         await page.getByText('Player ready',{exact:true}).waitFor();
+        await page.locator('.enter-songs').click();
         if(mode===3) {
             const passive=page.locator('.song-card').filter({has:page.getByRole('heading',{name:'Browser smoke 3',exact:true})});
             await passive.locator('.difficulty-list button').first().click();
@@ -106,6 +112,8 @@ try {
     assert.deepEqual(failures,[]);
     await page.reload({waitUntil:'networkidle'});
     await page.getByText('Player ready',{exact:true}).waitFor();
+    await page.locator('.resume-card').waitFor();
+    await page.locator('.enter-songs').click();
     assert.equal(await page.locator('.score-row').count(),4);
     assert.equal(await page.locator('.song-card').count(),4);
     await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'dense.osz'));
@@ -137,3 +145,4 @@ try {
     await browser.close();
     await new Promise(resolve=>server.close(resolve));
 }
+
