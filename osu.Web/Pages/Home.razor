@@ -50,7 +50,7 @@
                     else
                     {
                         <button class="menu-play" @onclick="() => soloMenu = true" disabled="@Busy"><b>▶</b>플레이</button>
-                        <label class="import-button"> <b>＋</b>가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+                        <label class="import-button"> <b>＋</b>가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
                         <button class="menu-browse" @onclick="OpenLibrary" disabled="@Busy"><b>♫</b>곡 목록</button>
                         <button class="menu-options" @onclick="ToggleSettings" disabled="@Busy"><b>⚙</b>설정</button>
                     }
@@ -179,7 +179,7 @@
     @if (!showPlayfield && !showSettings && (!showHome || Diagnostics))
     {
         <section class="library-intro"><div><p class="eyebrow">SOLO &nbsp; / &nbsp; SONG SELECT</p><h1>곡 선택</h1></div>
-            <label class="import-button">＋ .osz 가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+            <label class="import-button">＋ .osz 가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
         </section>
         <p class="import-status" role="status">@beatmapImportStatus</p>
         <div class="select-grid">
@@ -936,6 +936,8 @@ THE SOFTWARE.
         await FlushFiles();
     }
 
+    private InputFile? importPicker;
+
     private async Task ImportBeatmap(InputFileChangeEventArgs args)
     {
         if (beatmapCatalog is null || persistentStorage is null || fileStore is null)
@@ -943,7 +945,7 @@ THE SOFTWARE.
 
         if (loadingDifficulty || importingBeatmap) return;
         importingBeatmap = true;
-        beatmapImportStatus = $"Reading {args.File.Name}";
+        beatmapImportStatus = $"{args.File.Name} 읽는 중…";
         try
         {
             await StopSongPreviewAsync();
@@ -952,35 +954,25 @@ THE SOFTWARE.
             selectionStatus = "Select a difficulty to load it.";
             gameplayResult = null;
 
-            osu.Game.Database.Persistence.OszImportPackage package;
-            int savedFiles = 0;
-            await using (Stream stream = args.File.OpenReadStream(maxAllowedSize: 256 * 1024 * 1024))
+            if (args.File.Size > 256L * 1024 * 1024)
             {
-                // InputFile is forward-only. Keep only the compressed archive in memory;
-                // each decompressed entry is persisted and released independently.
-                using var archiveBytes = new MemoryStream(checked((int)args.File.Size));
-                await stream.CopyToAsync(archiveBytes);
-                archiveBytes.Position = 0;
-                package = await osu.Game.Database.Persistence.OszArchiveReader.ReadStreamingAsync(
-                    archiveBytes,
-                    async file =>
-                    {
-                        await fileStore.PutAsync(new[]
-                        {
-                            new BrowserFileStore.Entry
-                            {
-                                Path = file.Path,
-                                Data = file.Data,
-                            },
-                        });
+                beatmapImportStatus = "256MB 이하의 .osz 파일을 선택해 주세요.";
+                return;
+            }
 
-                        savedFiles++;
-                        if (savedFiles % 16 == 0)
-                        {
-                            beatmapImportStatus = $"Saving {savedFiles} files";
-                            await InvokeAsync(StateHasChanged);
-                        }
-                    });
+            await using var importer = await JS.InvokeAsync<IJSObjectReference>("import", "./js/osz.mjs");
+            osu.Game.Database.Persistence.OszImportPackage package;
+            try
+            {
+                string[][] manifest = await importer.InvokeAsync<string[][]>("inspect", importPicker!.Element);
+                package = osu.Game.Database.Persistence.OszArchiveReader.ReadBrowserManifest(manifest[0][0], manifest[1], manifest[2]);
+                beatmapImportStatus = $"{package.Set.Title} · 파일 {manifest[1].Length}개를 기기에 저장하고 있어요…";
+                await InvokeAsync(StateHasChanged);
+                await importer.InvokeVoidAsync("save", package.Set.Id);
+            }
+            finally
+            {
+                await importer.InvokeVoidAsync("release");
             }
 
             await beatmapCatalog.SaveSetAsync(package.Set, package.Beatmaps);
@@ -989,15 +981,19 @@ THE SOFTWARE.
             highlight = package.Beatmaps.FirstOrDefault();
             songPage = FilteredSets.TakeWhile(item => item.Id != package.Set.Id).Count() / 20;
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
-            beatmapImportStatus = $"Imported {package.Set.Artist} — {package.Set.Title} ({package.Beatmaps.Count} difficulties)";
-        }
-        catch (OutOfMemoryException)
-        {
-            beatmapImportStatus = "Import failed: this .osz is too large for the current browser memory limit.";
+            beatmapImportStatus = $"{package.Set.Artist} — {package.Set.Title} · 난이도 {package.Beatmaps.Count}개를 가져왔어요.";
         }
         catch (Exception exception)
         {
-            beatmapImportStatus = "Import failed: " + exception.Message;
+            Console.Error.WriteLine(exception);
+            beatmapImportStatus = exception switch
+            {
+                OutOfMemoryException => "기기 메모리가 부족해요. 다른 탭을 닫고 다시 시도해 주세요.",
+                _ when exception.Message.Contains("Out of memory", StringComparison.OrdinalIgnoreCase) => "기기 메모리가 부족해요. 다른 탭을 닫고 다시 시도해 주세요.",
+                _ when exception.Message.Contains("QuotaExceeded", StringComparison.OrdinalIgnoreCase) => "브라우저 저장 공간이 부족해요. 기기 여유 공간을 확인해 주세요.",
+                _ when exception.Message.Contains("OSZ_LIMIT", StringComparison.Ordinal) => "압축 해제 용량이나 파일 개수가 지원 범위를 넘었어요.",
+                _ => "가져올 수 없어요. 음악과 .osu 난이도 파일이 들어 있는 정상적인 .osz인지 확인해 주세요."
+            };
         }
         finally
         {
@@ -1257,4 +1253,5 @@ THE SOFTWARE.
         }
     }
 }
+
 

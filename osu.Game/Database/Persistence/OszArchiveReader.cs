@@ -121,17 +121,8 @@ namespace osu.Game.Database.Persistence
                 }
             }
 
-            if (parsed.Count == 0)
-                throw new InvalidDataException("Beatmap archive does not contain an .osu difficulty.");
-
-            ParsedBeatmap first = parsed[0];
-            string setId = first.SetId > 0 ? first.SetId.ToString(CultureInfo.InvariantCulture) : archiveHash;
-            string root = $"beatmaps/{setId}";
-            var set = new BeatmapSetSnapshot(setId, first.Artist, first.Title, first.Creator, root);
-            var difficulties = parsed.Select(map => new BeatmapSnapshot(
-                map.BeatmapId > 0 ? map.BeatmapId.ToString(CultureInfo.InvariantCulture) : hashText(setId + "\0" + map.Path),
-                setId, map.Version, map.Mode, 0, $"{root}/{map.Path}", $"{root}/{resolveAudioPath(map)}"))
-                                     .ToArray();
+            var package = createPackage(archiveHash, paths, parsed);
+            string root = $"beatmaps/{package.Set.Id}";
 
             source.Position = 0;
             using (var archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true))
@@ -145,6 +136,49 @@ namespace osu.Game.Database.Persistence
                     await storeFile(new OszFile($"{root}/{path}", await readEntryAsync(entry).ConfigureAwait(false))).ConfigureAwait(false);
                 }
             }
+
+            return package;
+        }
+
+        /// <summary>Builds the same catalogue records from browser-extracted headers without transferring media to WebAssembly.</summary>
+        public static OszImportPackage ReadBrowserManifest(string archiveHash, string[] names, string[] headers)
+        {
+            if (archiveHash.Length != 64 || !archiveHash.All(Uri.IsHexDigit) || names.Length > MAX_FILES)
+                throw new InvalidDataException("Invalid archive manifest.");
+
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var parsed = new List<ParsedBeatmap>();
+            foreach (string name in names)
+            {
+                string path = normalisePath(name);
+                if (!paths.Add(path))
+                    throw new InvalidDataException("Duplicate archive path.");
+                if (!path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (parsed.Count >= headers.Length)
+                    throw new InvalidDataException("Missing difficulty metadata.");
+                parsed.Add(parseBeatmap(new OszFile(path, Encoding.UTF8.GetBytes(headers[parsed.Count]))));
+            }
+
+            if (parsed.Count != headers.Length)
+                throw new InvalidDataException("Unexpected difficulty metadata.");
+
+            return createPackage(archiveHash, paths, parsed);
+        }
+
+        private static OszImportPackage createPackage(string archiveHash, HashSet<string> paths, List<ParsedBeatmap> parsed)
+        {
+            if (parsed.Count == 0)
+                throw new InvalidDataException("Beatmap archive does not contain an .osu difficulty.");
+
+            ParsedBeatmap first = parsed[0];
+            string setId = first.SetId > 0 ? first.SetId.ToString(CultureInfo.InvariantCulture) : archiveHash;
+            string root = $"beatmaps/{setId}";
+            var set = new BeatmapSetSnapshot(setId, first.Artist, first.Title, first.Creator, root);
+            var difficulties = parsed.Select(map => new BeatmapSnapshot(
+                map.BeatmapId > 0 ? map.BeatmapId.ToString(CultureInfo.InvariantCulture) : hashText(setId + "\0" + map.Path),
+                setId, map.Version, map.Mode, 0, $"{root}/{map.Path}", $"{root}/{resolveAudioPath(map)}"))
+                                     .ToArray();
 
             return new OszImportPackage(set, difficulties, Array.Empty<OszFile>());
 
@@ -233,4 +267,5 @@ namespace osu.Game.Database.Persistence
     public sealed record OszFile(string Path, byte[] Data);
     public sealed record OszImportPackage(BeatmapSetSnapshot Set, IReadOnlyList<BeatmapSnapshot> Beatmaps, IReadOnlyList<OszFile> Files);
 }
+
 

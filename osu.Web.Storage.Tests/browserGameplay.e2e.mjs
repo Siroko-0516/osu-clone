@@ -146,6 +146,13 @@ try {
         console.log(`PASS 1500-object map load/play/pause/exit ${attempt+1} in ${Date.now()-started}ms`);
     }
     await page.setViewportSize({width:390,height:844});
+    await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'large.osz'));
+    await page.getByRole('heading',{name:'Large import check',exact:true}).waitFor();
+    await page.reload({waitUntil:'networkidle'});
+    await page.getByText('Player ready',{exact:true}).waitFor();
+    await openSolo();
+    await page.getByRole('heading',{name:'Large import check',exact:true}).waitFor();
+    console.log('PASS 96 MiB video archive import and reload');
     await page.screenshot({path:resolve(artifacts,'mobile-library.png'),fullPage:true});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'mobile layout must not overflow');
     assert.deepEqual(errors,[]);
@@ -159,4 +166,5 @@ try {
     await browser.close();
     await new Promise(resolve=>server.close(resolve));
 }
+
 

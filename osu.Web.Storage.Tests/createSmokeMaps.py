@@ -51,3 +51,12 @@ dense = dense.split('[HitObjects]')[0] + '[HitObjects]\n' + '\n'.join(
 with zipfile.ZipFile(root/'dense.osz','w',zipfile.ZIP_DEFLATED) as archive:
     archive.writestr('dense.osu',dense)
     archive.writestr('sound.wav',sound.getvalue())
+
+# Large stored video exercises the archive boundary without allocating it all.
+with zipfile.ZipFile(root/'large.osz','w') as archive:
+    archive.writestr('large.osu',dense.replace('Dense loading regression','Large import check'),compress_type=zipfile.ZIP_DEFLATED)
+    archive.writestr('sound.wav',sound.getvalue())
+    with archive.open('intro.mp4','w') as video:
+        chunk=bytes(1024*1024)
+        for _ in range(96):
+            video.write(chunk)
