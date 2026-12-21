@@ -17,9 +17,9 @@
 
 <main class="app-shell">
     <header class="app-header">
-        <a class="brand" href="" aria-label="osu browser home"><span class="brand-disc">osu!</span><span>browser player<small>LOCAL MUSIC · FOUR RULESETS</small></span></a>
+        <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><span aria-hidden="true">▮▥▮</span> Rhythm Deck</button>
         <nav class="header-actions" aria-label="Main navigation">
-            <button class="@(showSettings ? "" : "active")" @onclick="OpenLibrary" disabled="@Busy">Songs</button>
+            <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy">Songs</button>
             <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy">Settings</button>
             <button @onclick="SwitchRuntime">@(Diagnostics ? "Player" : "Diagnostics")</button>
         </nav>
@@ -28,6 +28,35 @@
     @if (gameFailed)
     {
         <div class="notice error" role="alert"><strong>The player stopped.</strong> @gameStatus <button @onclick="ReloadRuntime">Reload player</button></div>
+    }
+
+    @if (showHome && !showSettings && !showPlayfield && !Diagnostics)
+    {
+        <section class="deck" aria-label="Start menu" lang="ko">
+            <div class="record-art" aria-hidden="true"><i></i></div>
+            <div class="deck-copy">
+                <p class="eyebrow">LOCAL SESSION &nbsp; / &nbsp; 04 MODES</p>
+                <h1>Rhythm<br />Deck<span>.</span></h1>
+                <p class="deck-meta">@(beatmapCatalog?.Sets.Count ?? 0)곡 &nbsp; · &nbsp; 플레이 기록 @savedScores.Count 개</p>
+                <div class="button-row">
+                    <button class="primary enter-songs" @onclick="OpenLibrary" disabled="@Busy">곡 선택 &nbsp; →</button>
+                    <label class="import-button">＋ .osz 가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+                    <button @onclick="ToggleSettings" disabled="@Busy">키 설정</button>
+                </div>
+                @if (importingBeatmap) { <p role="status">@beatmapImportStatus</p> }
+            </div>
+        </section>
+        @if (savedScores.FirstOrDefault() is { } last && beatmapCatalog?.Beatmaps.FirstOrDefault(item => item.Id == last.BeatmapId) is { } recent)
+        {
+            <button class="resume-card" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PlayRecent(recent)">
+                <span><small>LAST PLAY &nbsp; / &nbsp; @RulesetLabel(last.RulesetId)</small>@ScoreTitle(last.BeatmapId)</span>
+                <strong>@last.TotalScore.ToString("N0") &nbsp; ↻ 다시 플레이</strong>
+            </button>
+        }
+        else
+        {
+            <p class="deck-help">.osz 파일을 가져오면 곡과 기록이 이 브라우저에 저장됩니다.</p>
+        }
     }
 
     @if (showSettings)
@@ -64,7 +93,7 @@
         </section>
     }
 
-    <section class="play-section" hidden="@(!showPlayfield && !Diagnostics)">
+    <section class="play-section" hidden="@(gameplayResult is not null || (!showPlayfield && !Diagnostics))">
         <div class="play-heading"><div><p class="eyebrow">@BindingEditorTitle</p><h2>@(selectedBeatmap?.Metadata.Title ?? "Renderer diagnostics")</h2><span class="muted">@selectedDifficulty?.DifficultyName</span></div>
             <div class="button-row"><button @onclick="TogglePause" disabled="@(game?.GameplaySession is null || gameplayResult is not null)">@(gameplayPaused ? "Resume" : "Pause") · Esc</button><button @onclick="Fullscreen">Fullscreen</button><button @onclick="ReturnToLibrary" disabled="@Busy">Exit</button></div>
         </div>
@@ -104,14 +133,35 @@
     @if (gameplayResult is not null)
     {
         <section class="gameplay-result" aria-label="Play results" role="status">
-            <p class="eyebrow">PLAY COMPLETE</p><h1>@gameplayResult.Difficulty</h1>
+            <div class="finish-head">
+                <div class="rank-stamp" aria-label="Rank">@gameplayResult.Rank</div>
+                <div>
+                    <p class="eyebrow">SESSION RESULT &nbsp; / &nbsp; @BindingEditorTitle</p>
+                    <h1>@selectedBeatmap?.Metadata.Title</h1>
+                    <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty</span>
+                </div>
+            </div>
             <div class="result-grid"><div><small>SCORE</small><strong>@gameplayResult.Score.ToString("N0")</strong></div><div><small>ACCURACY</small><strong>@gameplayResult.Accuracy.ToString("P2")</strong></div><div><small>MAX COMBO</small><strong>@(gameplayResult.Combo)×</strong></div></div>
+            <div class="score-comparison">
+                @if (gameplayResult.Previous is long previous)
+                {
+                    <strong>@(gameplayResult.Score > previous ? "최고 기록 갱신" : "이전 최고 기록")</strong>
+                    <span>@previous.ToString("N0") &nbsp; · &nbsp; @((gameplayResult.Score - previous).ToString("+#,0;-#,0;0"))</span>
+                }
+                else { <strong>이 난이도의 첫 기록</strong> }
+            </div>
+            <div class="judgement-list" aria-label="Judgements">
+                @foreach (var entry in gameplayResult.Counts)
+                {
+                    <div><small>@entry.Key</small><strong>@entry.Value.ToString("N0")</strong></div>
+                }
+            </div>
             <p class="muted">@scoreSaveStatus</p>
-            <div class="button-row"><button class="primary" @onclick="RestartGameplay" disabled="@Busy">Play again</button><button @onclick="ReturnToLibrary" disabled="@Busy">Back to songs</button></div>
+            <div class="button-row"><button class="primary" @onclick="RestartGameplay" disabled="@Busy">Play again</button><button @onclick="OpenHome" disabled="@Busy">메인 메뉴</button><button @onclick="ReturnToLibrary" disabled="@Busy">Back to songs</button></div>
         </section>
     }
 
-    @if (!showPlayfield && !showSettings)
+    @if (!showPlayfield && !showSettings && (!showHome || Diagnostics))
     {
         <section class="library-intro"><div><p class="eyebrow">YOUR MUSIC. YOUR RHYTHM.</p><h1>Choose your next beat.</h1><p class="muted">Import an .osz beatmap, pick a difficulty, and play.</p></div>
             <label class="import-button">＋ Import beatmap<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
@@ -174,6 +224,17 @@
     public bool Diagnostics { get; set; }
 
     private bool Original => !Diagnostics;
+    private bool showHome = true;
+    private async Task OpenHome()
+    {
+        await OpenLibrary();
+        showHome = true;
+    }
+    private async Task PlayRecent(osu.Game.Database.Persistence.BeatmapSnapshot recent)
+    {
+        showHome = false;
+        await SelectDifficulty(recent);
+    }
     private bool showSettings;
     private bool showPlayfield;
     private bool gameplayPaused;
@@ -191,7 +252,7 @@
     }
 
     private void ReloadRuntime() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
-    private async Task OpenLibrary() { await ReturnToLibrary(); showSettings = false; }
+    private async Task OpenLibrary() { await ReturnToLibrary(); showHome = false; showSettings = false; }
     private async Task ToggleSettings() { await ReturnToLibrary(); showSettings = !showSettings; }
     private async Task Fullscreen()
     {
@@ -289,7 +350,7 @@
     private WebAudioTrack? songPreview;
     private bool loadingDifficulty;
     private PlayResult? gameplayResult;
-    private sealed record PlayResult(string Difficulty, long Score, double Accuracy, int Combo);
+    private sealed record PlayResult(string Difficulty, long Score, double Accuracy, int Combo, string Rank, Dictionary<string, int> Counts, long? Previous);
     private readonly HashSet<string> hydratedPaths = new(StringComparer.Ordinal);
 
     private void ReleaseHydratedFiles()
@@ -787,6 +848,7 @@
         }
         finally
         {
+            showHome = false;
             importingBeatmap = false;
         }
     }
@@ -934,7 +996,12 @@
                 {
                     var score = completed.ScoreProcessor;
                     gameplayResult = new PlayResult(selectedDifficulty?.DifficultyName ?? "",
-                        score.TotalScore.Value, score.Accuracy.Value, score.HighestCombo.Value);
+                        score.TotalScore.Value, score.Accuracy.Value, score.HighestCombo.Value,
+                        score.Rank.Value.ToString(),
+                        score.Statistics.Where(pair => pair.Value > 0).ToDictionary(pair => pair.Key.ToString(), pair => pair.Value),
+                        savedScores.Where(item => item.BeatmapId == selectedDifficulty?.Id)
+                            .Select(item => (long?)item.TotalScore).Max());
+                    scoreSaveStatus = "";
                     completed.GameplayState.HasPassed = true;
                     game.PauseGameplay();
                     gameplayPaused = true;
@@ -1036,3 +1103,4 @@
         }
     }
 }
+
