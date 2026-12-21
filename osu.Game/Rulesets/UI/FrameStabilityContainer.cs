@@ -107,6 +107,7 @@ namespace osu.Game.Rulesets.UI
         public override bool UpdateSubTree()
         {
             stopwatch.Restart();
+            int updates = 0;
 
             do
             {
@@ -119,7 +120,11 @@ namespace osu.Game.Rulesets.UI
 
                 base.UpdateSubTree();
                 UpdateSubTreeMasking();
-            } while (state == PlaybackState.RequiresCatchUp && stopwatch.ElapsedMilliseconds < max_catchup_milliseconds);
+                updates++;
+            } while (state == PlaybackState.RequiresCatchUp
+                     && (stopwatch.ElapsedMilliseconds < max_catchup_milliseconds
+                         || (OperatingSystem.IsBrowser() && !hasReplayAttached && updates < 4
+                             && referenceClock.CurrentTime - manualClock.CurrentTime > 50)));
 
             return true;
         }
@@ -158,7 +163,9 @@ namespace osu.Game.Rulesets.UI
             }
 
             // TODO: replace IsDebugBuild with a framework flag which asserts we are in a test scene, interactively or otherwise.
-            bool allowReferenceClockSeeks = hasReplayAttached || DebugUtils.IsNUnitRunning || DebugUtils.IsDebugBuild || !FrameStablePlayback;
+            // WebAudio uses an HTML media clock. A real gap after a slow frame must
+            // be consumed, otherwise the desktop BASS guard can freeze every later update.
+            bool allowReferenceClockSeeks = OperatingSystem.IsBrowser() || hasReplayAttached || DebugUtils.IsNUnitRunning || DebugUtils.IsDebugBuild || !FrameStablePlayback;
 
             // This is a hotfix for ongoing bass issues we are trying to resolve (see https://www.un4seen.com/forum/?topic=20482.msg145474#msg145474)
             //
@@ -253,7 +260,14 @@ namespace osu.Game.Rulesets.UI
         /// <param name="proposedTime">The time which is to be displayed.</param>
         private void applyFrameStability(ref double proposedTime)
         {
-            const double sixty_frame_time = 1000.0 / 60;
+            const double normal_step = 1000.0 / 60;
+            double step = normal_step;
+
+            // WASM can spend the catch-up budget on just one update. Keep regular
+            // frames and replays at 60 Hz, but subdivide delayed live frames into
+            // bounded steps instead of accumulating an ever larger audio offset.
+            if (OperatingSystem.IsBrowser() && !hasReplayAttached)
+                step = Math.Clamp(proposedTime - manualClock.CurrentTime - normal_step, normal_step, 50);
 
             if (firstConsumption)
             {
@@ -270,11 +284,11 @@ namespace osu.Game.Rulesets.UI
 
             if (manualClock.CurrentTime < GameplayStartTime)
                 manualClock.CurrentTime = proposedTime = Math.Min(GameplayStartTime, proposedTime);
-            else if (Math.Abs(manualClock.CurrentTime - proposedTime) > sixty_frame_time * 1.2f)
+            else if (Math.Abs(manualClock.CurrentTime - proposedTime) > step * 1.2f)
             {
                 proposedTime = proposedTime > manualClock.CurrentTime
-                    ? Math.Min(proposedTime, manualClock.CurrentTime + sixty_frame_time)
-                    : Math.Max(proposedTime, manualClock.CurrentTime - sixty_frame_time);
+                    ? Math.Min(proposedTime, manualClock.CurrentTime + step)
+                    : Math.Max(proposedTime, manualClock.CurrentTime - step);
             }
         }
 
