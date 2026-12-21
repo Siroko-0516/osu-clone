@@ -41,7 +41,9 @@
                     <i style="@($"left:{(t*47)%100}%;animation-delay:-{t*3%19}s;animation-duration:{12+t%8}s;width:{14+t*13%62}px")"></i>
                 }
             </div>
-            <div class="ticker">@if (highlight is { } song)
+            <div class="ticker">
+                <button class="quick-start" style="margin-right:auto;background:#ba3875;color:white;font-weight:700;flex:none" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ 바로 플레이</button>
+                @if (highlight is { } song)
                 {
                     <button class="ticker-play" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(song)">♫ &nbsp; @ScoreTitle(song.Id)</button>
                     @if (songPreview is not null) { <button disabled="@Busy" @onclick="StopSongPreviewAsync">■ 정지</button> }
@@ -975,14 +977,23 @@ THE SOFTWARE.
 
     private InputFile? importPicker;
 
-    private async Task ImportBeatmap(InputFileChangeEventArgs args)
+    private Task ImportBeatmap(InputFileChangeEventArgs args) => ImportSet(args);
+
+    private Task PlayStarter()
+    {
+        audioModule?.InvokeVoid("unlockAudio");
+        return ImportSet(null);
+    }
+
+    private async Task ImportSet(InputFileChangeEventArgs? args)
     {
         if (beatmapCatalog is null || persistentStorage is null || fileStore is null)
             return;
 
         if (loadingDifficulty || importingBeatmap) return;
         importingBeatmap = true;
-        beatmapImportStatus = $"{args.File.Name} 읽는 중…";
+        bool imported = false;
+        beatmapImportStatus = args is null ? "Bloom 준비 중…" : $"{args.File.Name} 읽는 중…";
         try
         {
             await StopSongPreviewAsync();
@@ -991,7 +1002,7 @@ THE SOFTWARE.
             selectionStatus = "난이도를 누르면 바로 시작합니다.";
             gameplayResult = null;
 
-            if (args.File.Size > 256L * 1024 * 1024)
+            if (args is not null && args.File.Size > 256L * 1024 * 1024)
             {
                 beatmapImportStatus = "256MB 이하의 .osz 파일을 선택해 주세요.";
                 return;
@@ -1001,7 +1012,9 @@ THE SOFTWARE.
             osu.Game.Database.Persistence.OszImportPackage package;
             try
             {
-                string[][] manifest = await importer.InvokeAsync<string[][]>("inspect", importPicker!.Element);
+                string[][] manifest = args is null
+                    ? await importer.InvokeAsync<string[][]>("inspectStarter")
+                    : await importer.InvokeAsync<string[][]>("inspect", importPicker!.Element);
                 package = osu.Game.Database.Persistence.OszArchiveReader.ReadBrowserManifest(manifest[0][0], manifest[1], manifest[2]);
                 beatmapImportStatus = $"{package.Set.Title} · 파일 {manifest[1].Length}개를 기기에 저장하고 있어요…";
                 await InvokeAsync(StateHasChanged);
@@ -1019,6 +1032,7 @@ THE SOFTWARE.
             songPage = FilteredSets.TakeWhile(item => item.Id != package.Set.Id).Count() / 20;
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
             beatmapImportStatus = $"{package.Set.Artist} — {package.Set.Title} · 난이도 {package.Beatmaps.Count}개를 가져왔어요.";
+            imported = true;
         }
         catch (Exception exception)
         {
@@ -1037,6 +1051,9 @@ THE SOFTWARE.
             showHome = false;
             importingBeatmap = false;
         }
+
+        if (args is null && imported && highlight is { } starter)
+            await SelectDifficulty(starter);
     }
 
     private async Task StartSampleTest()

@@ -10,9 +10,44 @@
   <title>Rhythm Deck · Unofficial web port</title>
 </head>
 <body>
-  <div id="app"><div class="loading"><img src="media/disc.png" width="128" height="128" alt="">게임을 불러오는 중…</div></div>
+  <div id="app"><div class="loading"><img src="media/disc.png" width="128" height="128" alt=""><span id="boot-status" role="status">게임을 불러오는 중…</span><button id="retry" hidden>다시 시도</button></div></div>
   <script type="module" src="js/presentation.mjs"></script>
-  <script src="_framework/blazor.webassembly.js"></script>
+  <script>
+    const statusLabel = document.getElementById('boot-status');
+    const retryButton = document.getElementById('retry');
+    retryButton.onclick = () => location.reload();
+    function bootFailed(error) {
+      console.error(error);
+      if (!statusLabel.isConnected) return;
+      statusLabel.textContent = '게임을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+      retryButton.hidden = false;
+    }
+    let completed = 0;
+    async function downloadResource(uri, integrity) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const response = await fetch(uri, { integrity, cache: attempt ? 'reload' : 'default' });
+          if (!response.ok) throw new Error(uri + ' HTTP ' + response.status);
+          completed++;
+          if (retryButton.hidden) statusLabel.textContent = '게임 파일 ' + completed + '개 로드 완료';
+          return response;
+        } catch (error) {
+          if (attempt >= 3) throw error;
+          await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt + Math.random() * 300));
+        }
+      }
+    }
+    function startPlayer() {
+      Blazor.start({
+        loadBootResource(type, name, uri, integrity) {
+          if (type === 'assembly' || type === 'dotnetwasm' || type === 'globalization' || name.endsWith('.wasm'))
+            return downloadResource(uri, integrity);
+        }
+      }).catch(bootFailed);
+    }
+  </script>
+  <script src="_framework/blazor.webassembly.js" autostart="false" onload="startPlayer()" onerror="bootFailed(event)"></script>
 </body>
 </html>
+
 

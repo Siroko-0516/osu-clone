@@ -113,3 +113,9 @@ export async function release() {
   pending = null;
   if (archive) await archive.reader.close();
 }
+
+export async function inspectStarter() {
+  const response = await fetch("media/bloom.osz");
+  if (!response.ok) throw Error("Starter map download failed");
+  return inspect({ files: [await response.blob()] });
+}
