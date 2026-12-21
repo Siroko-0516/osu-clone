@@ -45,14 +45,16 @@ try {
     // Menu navigation must not be swallowed by the game input bridge.
     await page.getByRole('button',{name:'Settings',exact:true}).focus();
     await page.keyboard.press('Tab');
-    assert.notEqual(await page.evaluate(()=>document.activeElement.textContent),'Settings');
+    assert.notEqual(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Settings');
     const failures=[];
     for (let mode=0;mode<4;mode++) {
       try {
         await page.locator('input[type=file]').setInputFiles(resolve(fixtures,`mode-${mode}.osz`));
         await page.getByRole('heading',{name:`Browser smoke ${mode}`,exact:true}).waitFor();
         const card=page.locator('.song-card').filter({has:page.getByRole('heading',{name:`Browser smoke ${mode}`,exact:true})});
-        await card.locator('.difficulty-list button').first().click();
+        if(mode===0) await card.locator('.song-start').click();
+        else if(mode===1) await page.locator('.footer-start').click();
+        else await card.locator('.difficulty-list button').first().click();
         await page.waitForFunction(() => !document.querySelector('.play-section').hidden
             || /failed|Could not load/i.test(document.querySelector('.selection-status')?.textContent ?? ''));
         if (!await page.locator('.play-section').isVisible())
@@ -145,6 +147,20 @@ try {
         await page.locator('.library-intro').waitFor();
         console.log(`PASS 1500-object map load/play/pause/exit ${attempt+1} in ${Date.now()-started}ms`);
     }
+    await page.setViewportSize({width:1100,height:615});
+    await page.locator('.selection-footer').waitFor();
+    assert.ok(await page.evaluate(()=>document.querySelector('.carousel').getBoundingClientRect().bottom <= document.querySelector('.selection-footer').getBoundingClientRect().top+1),'tablet footer must not overlap songs');
+    await page.screenshot({path:resolve(artifacts,'tablet.png')});
+    await dense.locator('.song-start').click();
+    await page.locator('.gameplay-hud').waitFor();
+    await page.waitForFunction(async()=>{
+        const host=await import('/js/browserHost.js?v=16-render-recovery');
+        const state=(await host.playerDiagnostics()).managed;
+        return state?.ready && state.audioRunning && state.audioTime>200 && state.rulesetTime>0;
+    },null,{timeout:30000});
+    await page.getByRole('button',{name:'나가기',exact:true}).click();
+    await page.locator('.library-intro').waitFor();
+    console.log('PASS tablet title starts audio and gameplay clock');
     await page.setViewportSize({width:390,height:844});
     await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'large.osz'));
     await page.getByRole('heading',{name:'Large import check',exact:true}).waitFor();

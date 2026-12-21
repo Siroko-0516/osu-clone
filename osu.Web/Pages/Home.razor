@@ -18,11 +18,11 @@
 
 <main class="app-shell" data-scene="@(gameplayResult is not null ? "result" : showPlayfield ? "playing" : showSettings ? "settings" : showHome && !Diagnostics ? "home" : "select")" data-chart="@highlight?.BeatmapPath">
     <header class="app-header">
-        <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><span aria-hidden="true">◉</span> Rhythm Deck <small>UNOFFICIAL</small></button>
+        <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><img src="media/disc.png" alt="" /><span>Rhythm Deck</span><small>UNOFFICIAL</small></button>
         <nav class="header-actions" aria-label="Main navigation">
-            <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy">Songs</button>
-            <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy">Settings</button>
-            <button @onclick="SwitchRuntime">@(Diagnostics ? "Player" : "Diagnostics")</button>
+            <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy" aria-label="Songs">곡 선택</button>
+            <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy" aria-label="Settings">설정</button>
+            <button class="diag" @onclick="SwitchRuntime" aria-label="Diagnostics" title="진단">@(Diagnostics ? "Player" : "⋯")</button>
         </nav>
     </header>
 
@@ -35,7 +35,18 @@
     {
         @* Browser adaptation of Screens/Menu/ButtonSystem and ButtonArea. *@
         <section class="deck @(menuExpanded ? "expanded" : "")" aria-label="Start menu" lang="ko" @onkeydown="MenuShortcut">
-            <div class="ticker"><span>♫ &nbsp; @(highlight is null ? "LOCAL PLAY" : ScoreTitle(highlight.Id))</span><span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
+            <div class="tri-field" aria-hidden="true">
+                @for (int t = 0; t < 25; t++)
+                {
+                    <i style="@($"left:{(t*47)%100}%;animation-delay:-{t*3%19}s;animation-duration:{12+t%8}s;width:{14+t*13%62}px")"></i>
+                }
+            </div>
+            <div class="ticker">@if (highlight is { } song)
+                {
+                    <button class="ticker-play" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(song)">♫ &nbsp; @ScoreTitle(song.Id)</button>
+                    @if (songPreview is not null) { <button disabled="@Busy" @onclick="StopSongPreviewAsync">■ 정지</button> }
+                }
+                else { <span>♫ &nbsp; LOCAL PLAY</span> }<span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
             <button class="menu-disc" aria-label="메뉴 열기 또는 닫기" aria-expanded="@menuExpanded" autofocus disabled="@Busy" @onclick="ToggleMenu">
                 <img alt="" src="media/disc.png" draggable="false" />
             </button>
@@ -44,15 +55,15 @@
                 <div class="ribbon" @key="soloMenu">
                     @if (soloMenu)
                     {
-                        <button class="enter-songs" @onclick="OpenLibrary" disabled="@Busy"><b>♟</b>솔로</button>
-                        <button class="menu-back" @onclick="() => soloMenu = false" disabled="@Busy"><b>↩</b>뒤로</button>
+                        <button class="enter-songs" @onclick="OpenLibrary" disabled="@Busy"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7 M4 21Q4 14 12 14T20 21Z" /></svg></b>솔로</button>
+                        <button class="menu-back" @onclick="() => soloMenu = false" disabled="@Busy"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4L2 12L10 20M2 12H22" /></svg></b>뒤로</button>
                     }
                     else
                     {
-                        <button class="menu-play" @onclick="() => soloMenu = true" disabled="@Busy"><b>▶</b>플레이</button>
-                        <label class="import-button"> <b>＋</b>가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
-                        <button class="menu-browse" @onclick="OpenLibrary" disabled="@Busy"><b>♫</b>곡 목록</button>
-                        <button class="menu-options" @onclick="ToggleSettings" disabled="@Busy"><b>⚙</b>설정</button>
+                        <button class="menu-play" @onclick="() => soloMenu = true" disabled="@Busy"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L21 12 7 20Z" /></svg></b>플레이</button>
+                        <label class="import-button"> <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V16 M6 10L12 16 18 10 M3 16V21H21V16" /></svg></b>가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+                        <button class="menu-browse" @onclick="OpenLibrary" disabled="@Busy"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6L20 3V15 M9 17A3 3 0 1 1 3 17A3 3 0 1 1 9 17 M20 15A3 3 0 1 1 14 15A3 3 0 1 1 20 15" /></svg></b>곡 목록</button>
+                        <button class="menu-options" @onclick="ToggleSettings" disabled="@Busy"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6H10M14 6H22M2 12H5M9 12H22M2 18H15M19 18H22 M10 4H14V8H10Z M5 10H9V14H5Z M15 16H19V20H15Z" /></svg></b>설정</button>
                     }
                 </div>
             }
@@ -71,10 +82,15 @@
         }
     }
 
+    @if (loadingDifficulty && gameplayResult is null)
+    {
+        <div class="load-map" role="status"><img src="media/disc.png" alt="" />@(highlight is null ? "맵 준비 중" : ScoreTitle(highlight.Id))</div>
+    }
+
     @if (showSettings)
     {
         <section class="settings-panel">
-            <p class="eyebrow">MAKE IT YOURS</p><h1>Controls & settings</h1>
+            <p class="eyebrow">MAKE IT YOURS</p><h1>조작 및 설정</h1>
             <nav class="mode-picker" aria-label="Ruleset">
                 @foreach (var mode in new[] { "osu", "mania", "taiko", "catch" })
                 {
@@ -92,7 +108,7 @@
                 </nav>
             }
             <section class="binding-editor" aria-label="Current ruleset key bindings">
-                <div class="binding-title"><strong>@BindingEditorTitle</strong><button @onclick="ResetCurrentBindings" disabled="@bindingsSaving">Restore defaults</button></div>
+                <div class="binding-title"><strong>@BindingEditorTitle</strong><button @onclick="ResetCurrentBindings" disabled="@bindingsSaving">기본값 복원</button></div>
                 @foreach (var row in bindingRows)
                 {
                     <label @key="row"><span>@row.ActionName</span><select value="@((int)row.Key)" @onchange="args => ChangeBinding(row, args)" disabled="@bindingsSaving">
@@ -107,18 +123,22 @@
 
     <section class="play-section" hidden="@(gameplayResult is not null || (!showPlayfield && !Diagnostics))">
         <div class="play-heading"><div><p class="eyebrow">@BindingEditorTitle</p><h2>@(selectedBeatmap?.Metadata.Title ?? "Renderer diagnostics")</h2><span class="muted">@selectedDifficulty?.DifficultyName</span></div>
-            <div class="button-row"><button @onclick="TogglePause" disabled="@(game?.GameplaySession is null || gameplayResult is not null)">@(gameplayPaused ? "Resume" : "Pause") · Esc</button><button @onclick="Fullscreen">Fullscreen</button><button @onclick="ReturnToLibrary" disabled="@Busy">Exit</button></div>
+            <div class="button-row"><button @onclick="TogglePause" disabled="@(game?.GameplaySession is null || gameplayResult is not null)">@(gameplayPaused ? "Resume" : "Pause") · Esc</button><button @onclick="Fullscreen" aria-label="Fullscreen">전체 화면</button><button @onclick="ReturnToLibrary" disabled="@Busy">나가기</button></div>
         </div>
         <section class="canvas-panel">
             <canvas @ref="canvas" tabindex="0" aria-label="osu browser game canvas"></canvas>
             <osu.Web.Components.GameplayHud Session="@(game?.GameplaySession)" />
-            @if (audioNeedsGesture && gameplayResult is null)
+            @if (selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal) && gameplayResult is null)
             {
-                <div class="pause-overlay"><h2>Tap to start audio</h2><p>Your browser needs a tap before playing this song.</p><button class="primary" @onclick="UnlockGameplayAudio">Start audio</button></div>
+                <div class="pause-overlay"><h2>맵을 열 수 없어요</h2><button @onclick="ReturnToLibrary">곡 선택으로</button></div>
+            }
+            else if (audioNeedsGesture && gameplayResult is null)
+            {
+                <div class="pause-overlay"><h2>음악 재생 준비 완료</h2><button class="primary" @onclick="UnlockGameplayAudio">탭해서 시작</button></div>
             }
             else if (gameplayPaused && gameplayResult is null)
             {
-                <div class="pause-overlay"><p class="eyebrow">TAKE A BREATH</p><h2>Paused</h2><button class="primary" @onclick="TogglePause">Resume play</button><button @onclick="RestartGameplay" disabled="@Busy">Restart</button><button @onclick="ReturnToLibrary" disabled="@Busy">Back to songs</button></div>
+                <div class="pause-overlay"><p class="eyebrow">@selectedBeatmap?.Metadata.Title · @selectedDifficulty?.DifficultyName</p><h2 aria-label="Paused">일시정지</h2><button class="primary" @onclick="TogglePause" aria-label="Resume play">계속하기</button><button @onclick="RestartGameplay" disabled="@Busy">다시 시작</button><button @onclick="ReturnToLibrary" disabled="@Busy" aria-label="Back to songs">곡 선택으로</button></div>
             }
             <div class="canvas-hint">@ModeInputHint</div>
         </section>
@@ -148,7 +168,7 @@
             <div class="finish-head">
 
                 <div>
-                    <p class="eyebrow">SESSION RESULT &nbsp; / &nbsp; @BindingEditorTitle</p>
+                    <p class="eyebrow">RESULTS &nbsp; / &nbsp; @BindingEditorTitle</p>
                     <h1>@selectedBeatmap?.Metadata.Title</h1>
                     <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty</span>
                 </div>
@@ -168,20 +188,21 @@
             <div class="judgement-list" aria-label="Judgements">
                 @foreach (var entry in gameplayResult.Counts)
                 {
-                    <div><small>@entry.Key</small><strong>@entry.Value.ToString("N0")</strong></div>
+                    <div data-judgement="@entry.Key"><small>@entry.Key</small><strong>@entry.Value.ToString("N0")</strong></div>
                 }
             </div>
             <p class="muted">@scoreSaveStatus</p>
-            <div class="button-row"><button class="primary" @onclick="RestartGameplay" disabled="@Busy">Play again</button><button @onclick="OpenHome" disabled="@Busy">메인 메뉴</button><button @onclick="ReturnToLibrary" disabled="@Busy">Back to songs</button></div>
+            <div class="button-row"><button class="primary" @onclick="RestartGameplay" disabled="@Busy">다시 플레이</button><button @onclick="OpenHome" disabled="@Busy">메인 메뉴</button><button @onclick="ReturnToLibrary" disabled="@Busy" aria-label="Back to songs">곡 선택으로</button></div>
         </section>
     }
 
     @if (!showPlayfield && !showSettings && (!showHome || Diagnostics))
     {
-        <section class="library-intro"><div><p class="eyebrow">SOLO &nbsp; / &nbsp; SONG SELECT</p><h1>곡 선택</h1></div>
+        <section class="library-intro"><div><p class="eyebrow">SOLO</p><h1>곡 선택</h1></div>
             <label class="import-button">＋ .osz 가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
         </section>
-        <p class="import-status" role="status">@beatmapImportStatus</p>
+        <div class="map-status"><p class="import-status" role="status">@beatmapImportStatus</p>
+            <p class="selection-status" role="status">@selectionStatus</p></div>
         <div class="select-grid">
         <aside class="details-wedge">
             @if (highlight is { } pick && beatmapCatalog?.Sets.FirstOrDefault(item => item.Id == pick.SetId) is { } featured)
@@ -206,10 +227,16 @@
                     @if (!savedScores.Any(item => item.BeatmapId == pick.Id)) { <p>이 난이도의 첫 기록을 남겨보세요.</p> }
                 </div>
             }
-            else { <p class="track-title">곡을 선택하세요</p> }
+            else { <div class="empty-cover"><img src="media/disc.png" alt="" /><p>로컬 플레이</p><small>osu! &nbsp; / &nbsp; taiko &nbsp; / &nbsp; catch &nbsp; / &nbsp; mania</small></div> }
         </aside>
         <section class="song-library" aria-label="Imported songs">
-            <div class="library-toolbar"><label class="search-field"><span>Search</span><input disabled="@Busy" @bind="SongSearch" @bind:event="oninput" placeholder="곡명, 아티스트, 제작자" /></label><span class="muted">@(beatmapCatalog?.Sets.Count ?? 0) songs · @savedScores.Count scores</span></div>
+            <div class="library-toolbar"><label class="search-field"><span>검색</span><input disabled="@Busy" @bind="SongSearch" @bind:event="oninput" placeholder="곡명, 아티스트, 제작자" /></label><span class="muted">@(beatmapCatalog?.Sets.Count ?? 0) songs · @savedScores.Count scores</span></div>
+            <div class="mode-strip" aria-label="모드 선택">
+                @foreach (int modeId in new[] { -1, 0, 1, 2, 3 })
+                {
+                    <button class="@(modeFilter == modeId ? "picked" : "")" disabled="@Busy" @onclick="() => ChangeFilter(modeId)">@(modeId == -1 ? "전체" : RulesetLabel(modeId))</button>
+                }
+            </div>
             <div class="filters">
                 <select aria-label="게임 모드" @bind="modeFilter" @bind:after="ResetCarousel" disabled="@Busy">
                     <option value="-1">모든 모드</option>
@@ -223,29 +250,28 @@
             <div class="carousel">
             @if (beatmapCatalog is null || beatmapLoader is null)
             {
-                <div class="empty-state"><h2>Getting the player ready…</h2><p>Loading your local library and controls.</p></div>
+                <div class="empty-state"><h2>플레이어 준비 중…</h2><p>곡 목록과 설정을 불러오고 있어요.</p></div>
             }
             else if (beatmapCatalog.Sets.Count == 0)
             {
-                <div class="empty-state"><span class="empty-disc">♪</span><h2>Your library starts here.</h2><p>Choose an .osz file above. Songs and completed scores stay in this browser.</p><span class="mode-tags">osu!standard · mania · taiko · catch</span></div>
+                <div class="empty-state"><span class="empty-disc">♪</span><h2>첫 곡을 가져오세요</h2><p>위에서 .osz 파일을 선택하세요. 곡과 기록은 이 브라우저에 저장됩니다.</p><span class="mode-tags">osu!standard · mania · taiko · catch</span></div>
             }
             else
             {
                 @foreach (var set in VisibleSets)
                 {
-                    <article class="song-card @(set.Id == highlight?.SetId ? "current" : "")" @key="set.Id"><button class="song-art" aria-label="@($"Preview {set.Title}")" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(Choices(set.Id).First())">♫</button><div class="song-content"><p class="eyebrow">@set.Artist</p><h2>@set.Title</h2><p class="muted">Mapped by @set.Creator</p>
+                    <article class="song-card @(set.Id == highlight?.SetId ? "current" : "")" @key="set.Id"><button class="song-art" aria-label="@($"Play {set.Title}")" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PlaySet(set.Id)">▶</button><div class="song-content"><p class="eyebrow">@set.Artist</p><h2><button class="song-start" title="플레이" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PlaySet(set.Id)">@set.Title</button></h2><p class="muted">Mapped by @set.Creator</p>
                         <div class="difficulty-list">
                             @foreach (var difficulty in Choices(set.Id))
                             {
-                                <div class="difficulty-actions @(highlight?.Id == difficulty.Id ? "chosen" : "")" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span>@difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
+                                <div class="difficulty-actions @(highlight?.Id == difficulty.Id ? "chosen" : "")" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span>▶ &nbsp;@difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
                             }
                         </div></div></article>
                 }
-                @if (!VisibleSets.Any()) { <div class="empty-state"><h2>No matching songs.</h2><p>Try a different title, artist or mapper.</p></div> }
-                <div class="pagination"><button disabled="@(songPage == 0)" @onclick="() => songPage--">Previous</button><span>Page @(songPage + 1)</span><button disabled="@(!HasMoreSongs)" @onclick="() => songPage++">Next</button></div>
+                @if (!VisibleSets.Any()) { <div class="empty-state"><h2>검색 결과가 없어요</h2><p>다른 곡명이나 아티스트를 검색해 보세요.</p></div> }
+                <div class="pagination"><button disabled="@(songPage == 0)" @onclick="() => songPage--">이전</button><span>Page @(songPage + 1)</span><button disabled="@(!HasMoreSongs)" @onclick="() => songPage++">다음</button></div>
             }
             </div>
-            <p class="selection-status" role="status">@selectionStatus</p>
             @if (songPreview is not null && game?.GameplaySession is null)
             {
                 @if (highlight is null) { <button @onclick="StopSongPreviewAsync" disabled="@Busy">Stop preview</button> }
@@ -255,12 +281,12 @@
         </div>
         <div class="selection-footer">
             <button class="selection-back" @onclick="OpenHome" disabled="@Busy">‹ 돌아가기</button>
-            <span>F2 랜덤 &nbsp; · &nbsp; Enter 플레이</span>
-            <button @onclick="ToggleSettings" disabled="@Busy">설정</button>
+            <button class="footer-random" @onclick="RandomSong" disabled="@(Busy || game is null || !FilteredSets.Any())">랜덤 <kbd>F2</kbd></button>
+            <button class="footer-start" disabled="@(highlight is null || Busy || game is null || gameFailed)" @onclick="() => PlaySet(highlight!.SetId)"><span>플레이</span><img src="media/disc.png" alt="" /></button>
         </div>
         @if (savedScores.Count > 0)
         {
-            <section class="recent-scores"><p class="eyebrow">RECENT PLAYS</p><h2>Your local scores</h2>
+            <section class="recent-scores"><p class="eyebrow">RECENT PLAYS</p><h2>최근 기록</h2>
                 @foreach (var score in savedScores.Take(5))
                 {
                     <div class="score-row"><span>@ScoreTitle(score.BeatmapId)<small>@RulesetLabel(score.RulesetId) · @score.Date.ToLocalTime().ToString("g")</small></span><strong>@score.TotalScore.ToString("N0") <small>@score.Accuracy.ToString("P2")</small></strong></div>
@@ -309,6 +335,11 @@ THE SOFTWARE.
     private IEnumerable<osu.Game.Database.Persistence.BeatmapSnapshot> Choices(string id) =>
         beatmapCatalog!.GetBeatmaps(id).Where(item => modeFilter < 0 || item.RulesetId == modeFilter);
 
+    private void ChangeFilter(int mode)
+    {
+        modeFilter = mode;
+        ResetCarousel();
+    }
     private void ResetCarousel()
     {
         songPage = 0;
@@ -471,7 +502,7 @@ THE SOFTWARE.
     private osu.Game.Database.Persistence.IGamePersistence? persistence;
     private osu.Game.Database.Persistence.BeatmapCatalogStore? beatmapCatalog;
     private string beatmapCatalogStatus = "Loading browser beatmap metadata";
-    private string beatmapImportStatus = "No beatmap imported";
+    private string beatmapImportStatus = "기기에 저장된 비트맵";
     private bool importingBeatmap;
     private BrowserBeatmapLoader? beatmapLoader;
     private osu.Game.Database.Persistence.BeatmapSnapshot? selectedDifficulty;
@@ -517,14 +548,14 @@ THE SOFTWARE.
         showPlayfield = false;
         gameplayPaused = false;
         if (module is not null) await module.InvokeVoidAsync("setGameplayActive", Diagnostics);
-        selectionStatus = "Select a difficulty to play.";
+        selectionStatus = "난이도를 누르면 바로 시작합니다.";
     }
     private string songSearch = "";
     private int songPage;
     private string SongSearch { get => songSearch; set { songSearch = value; ResetCarousel(); } }
     private bool HasMoreSongs => FilteredSets.Skip((songPage + 1) * 20).Any();
     private IEnumerable<osu.Game.Database.Persistence.BeatmapSetSnapshot> VisibleSets => FilteredSets.Skip(songPage * 20).Take(20);
-    private string selectionStatus = "Select a difficulty to load it.";
+    private string selectionStatus = "난이도를 누르면 바로 시작합니다.";
     private IEnumerable<osu.Game.Database.Persistence.BeatmapSetSnapshot> FilteredSets =>
         (beatmapCatalog?.Sets ?? Array.Empty<osu.Game.Database.Persistence.BeatmapSetSnapshot>())
         .Where(set => string.IsNullOrWhiteSpace(songSearch) || $"{set.Artist} {set.Title} {set.Creator}".Contains(songSearch.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -535,6 +566,12 @@ THE SOFTWARE.
     {
         0 => "osu!standard", 1 => "osu!taiko", 2 => "osu!catch", 3 => "osu!mania", _ => "Unknown mode"
     };
+
+    private Task PlaySet(string setId)
+    {
+        var choice = highlight is { } current && current.SetId == setId ? current : Choices(setId).FirstOrDefault();
+        return choice is null ? Task.CompletedTask : SelectDifficulty(choice);
+    }
 
     private async Task SelectDifficulty(osu.Game.Database.Persistence.BeatmapSnapshot difficulty)
     {
@@ -560,24 +597,22 @@ THE SOFTWARE.
             selectionStatus = $"Loading {difficulty.DifficultyName}…";
             await InvokeAsync(StateHasChanged);
 
-            // Loading an entire set can exceed the mobile WebAssembly heap. The
-            // decoder and gameplay clock only require the selected .osu and audio.
+            // Only the chart needs a managed stream. Audio stays in the browser.
             hydratedPaths.Add(difficulty.BeatmapPath);
-            hydratedPaths.Add(difficulty.AudioPath);
             int loadedFiles = await fileStore.HydratePathsAsync(
                 persistentStorage,
-                new[] { difficulty.BeatmapPath, difficulty.AudioPath });
+                new[] { difficulty.BeatmapPath });
             fileStatus = $"{loadedFiles} files loaded for {set.Title}";
 
             selectionStatus = "Decoding difficulty…";
             await InvokeAsync(StateHasChanged);
             await Task.Delay(1);
-            var loaded = beatmapLoader.Load(difficulty.Id);
+            var loaded = beatmapLoader.Load(difficulty.Id, browserAudio: true);
             string mode = difficulty.RulesetId switch { 0 => "osu", 1 => "taiko", 2 => "catch", 3 => "mania", _ => throw new InvalidDataException("Unsupported mode.") };
             if (mode == "mania") maniaKeys = (int)loaded.Difficulty.CircleSize;
             await SelectMode(mode);
 
-            var nextTrack = game.CreateBrowserTrack(audioModule, persistentStorage.GetStream(difficulty.AudioPath), difficulty.AudioPath);
+            var nextTrack = await game.OpenStoredTrackAsync(audioModule, difficulty.AudioPath);
             showSettings = false;
             showPlayfield = true;
             gameplayPaused = false;
@@ -593,7 +628,10 @@ THE SOFTWARE.
         catch (Exception exception)
         {
             showPlayfield = false;
-            selectionStatus = "Could not load difficulty: " + exception.Message;
+            Console.Error.WriteLine(exception);
+            focusRequested = false;
+            if (module is not null) await module.InvokeVoidAsync("setGameplayActive", false);
+            selectionStatus = "곡을 시작하지 못했어요. 음악 파일과 난이도를 확인한 후 .osz를 다시 가져와 주세요.";
         }
         finally
         {
@@ -616,13 +654,12 @@ THE SOFTWARE.
             audioModule.InvokeVoid("unlockAudio");
             await StopSongPreviewAsync();
             hydratedPaths.Add(difficulty.BeatmapPath);
-            hydratedPaths.Add(difficulty.AudioPath);
             await fileStore.HydratePathsAsync(persistentStorage, hydratedPaths);
-            var beatmap = beatmapLoader.Load(difficulty.Id);
-            songPreview = game.CreateBrowserTrack(audioModule, persistentStorage.GetStream(difficulty.AudioPath), difficulty.AudioPath);
+            var beatmap = beatmapLoader.Load(difficulty.Id, browserAudio: true);
+            songPreview = await game.OpenStoredTrackAsync(audioModule, difficulty.AudioPath);
             songPreview.Seek(Math.Max(0, beatmap.Metadata.PreviewTime));
             songPreview.Start();
-            selectionStatus = $"Previewing {beatmap.Metadata.Title}. Select a difficulty to play.";
+            selectionStatus = $"♫ {beatmap.Metadata.Title} · 미리듣기";
         }
         catch (Exception exception) { await StopSongPreviewAsync(); selectionStatus = "Preview failed: " + exception.Message; }
         finally { ReleaseHydratedFiles(); loadingDifficulty = false; }
@@ -951,7 +988,7 @@ THE SOFTWARE.
             await StopSongPreviewAsync();
             selectedDifficulty = null;
             selectedBeatmap = null;
-            selectionStatus = "Select a difficulty to load it.";
+            selectionStatus = "난이도를 누르면 바로 시작합니다.";
             gameplayResult = null;
 
             if (args.File.Size > 256L * 1024 * 1024)
@@ -1128,7 +1165,10 @@ THE SOFTWARE.
                 {
                     if (playingTrack.LoadError is { Length: > 0 } audioError)
                     {
-                        await ReportHostFailure("The song audio could not be played: " + audioError);
+                        Console.Error.WriteLine(audioError);
+                        await ReturnToLibrary();
+                        selectionStatus = "브라우저에서 이 곡의 오디오를 재생할 수 없어요. 다른 곡이나 오디오 형식을 선택해 주세요.";
+                        await InvokeAsync(StateHasChanged);
                         return;
                     }
                     bool needsGesture = playingTrack.RequiresGesture;
@@ -1166,6 +1206,7 @@ THE SOFTWARE.
                     && !selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal))
                 {
                     selectionStatus = "Gameplay failed: " + game.GameplayError;
+                    await InvokeAsync(StateHasChanged);
                 }
                 else if (game?.GameplaySession is { IsReady: true } session
                          && selectionStatus.StartsWith("Starting ", StringComparison.Ordinal))

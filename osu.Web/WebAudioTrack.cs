@@ -22,6 +22,12 @@ public sealed class WebAudioTrack : Track
         }
     }
 
+    internal WebAudioTrack(IJSInProcessObjectReference module, int browserId, string name) : base(name)
+    {
+        this.module = module;
+        id = browserId;
+    }
+
     private static byte[] readAllBytes(Stream stream)
     {
         if (stream.CanSeek)
@@ -79,3 +85,4 @@ public sealed class WebAudioTrack : Track
         public string Error { get; set; } = "";
     }
 }
+

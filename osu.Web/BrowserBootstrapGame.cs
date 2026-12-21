@@ -111,6 +111,14 @@ namespace osu.Web
             return track;
         }
 
+        public async Task<WebAudioTrack> OpenStoredTrackAsync(IJSInProcessObjectReference module, string path)
+        {
+            int id = await module.InvokeAsync<int>("createStoredTrack", path);
+            var track = new WebAudioTrack(module, id, path);
+            Audio.AddItem(track);
+            return track;
+        }
+
         private void clearInputLayer()
         {
             foreach (var child in inputLayer.Children.ToArray())
@@ -326,3 +334,4 @@ namespace osu.Web
         }
     }
 }
+

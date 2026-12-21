@@ -29,14 +29,18 @@ public sealed class BrowserBeatmapLoader : IDisposable
         rulesets = new AssemblyRulesetStore(discoverFromDisk: false);
     }
 
-    public IBeatmap Load(string difficultyId)
+    public IBeatmap Load(string difficultyId, bool browserAudio = false)
     {
         BeatmapSnapshot difficulty = catalogue.Beatmaps.SingleOrDefault(map => map.Id == difficultyId)
                                      ?? throw new InvalidDataException("The selected difficulty is no longer in the library.");
         BeatmapSetSnapshot set = catalogue.Sets.Single(item => item.Id == difficulty.SetId);
         ValidateResourcePath(set.ResourcePath, difficulty.BeatmapPath);
         ValidateResourcePath(set.ResourcePath, difficulty.AudioPath);
-        using (openFile(difficulty.AudioPath)) { }
+        // Browser audio is opened directly in IndexedDB after validating the path above.
+        if (!browserAudio)
+        {
+            using (openFile(difficulty.AudioPath)) { }
+        }
         using Stream stream = openFile(difficulty.BeatmapPath);
         using var reader = new LineBufferedReader(stream);
         Decoder.RegisterDependencies(rulesets);
@@ -59,3 +63,4 @@ public sealed class BrowserBeatmapLoader : IDisposable
 
     public void Dispose() => rulesets.Dispose();
 }
+

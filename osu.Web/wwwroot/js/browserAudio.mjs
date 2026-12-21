@@ -6,7 +6,21 @@ const getContext = getAudioContext;
 
 export function createTrack(bytes) {
     const data = typeof bytes === 'string' ? Uint8Array.from(atob(bytes), c => c.charCodeAt(0)) : new Uint8Array(bytes);
-    const url = URL.createObjectURL(new Blob([data]));
+    return registerAudio(new Blob([data]));
+}
+
+// Keep large audio payloads out of the WebAssembly heap.
+export async function createStoredTrack(path) {
+    const {get} = await import('./browserFiles.mjs');
+    const stored = await get(path);
+    if (!stored?.data?.byteLength) throw new Error('Missing audio file');
+    const extension = path.split('.').pop().toLowerCase();
+    const type = {mp3:'audio/mpeg', wav:'audio/wav', ogg:'audio/ogg', opus:'audio/ogg', flac:'audio/flac', m4a:'audio/mp4'}[extension] || '';
+    return registerAudio(new Blob([stored.data], {type}));
+}
+
+function registerAudio(blob) {
+    const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
     audio.preload = 'auto';
     const ctx = getContext();
@@ -125,3 +139,4 @@ export function disposeAudio() {
     context?.close();
     context = undefined;
 }
+
