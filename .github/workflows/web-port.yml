@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   wasm-host:
-    runs-on: ubuntu-latest
+    # Playwright 1.51 installs Chromium dependencies on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout osu
