@@ -122,6 +122,14 @@ try {
     await openSolo();
     assert.equal(await page.locator('.score-row').count(),4);
     assert.equal(await page.locator('.song-card').count(),4);
+    const filter = page.getByLabel('게임 모드',{exact:true});
+    await filter.selectOption('3');
+    await page.waitForFunction(()=>document.querySelectorAll('.song-card').length===1);
+    assert.match(await page.locator('.track-title').innerText(),/Browser smoke 3/);
+    await filter.selectOption('-1');
+    await page.waitForFunction(()=>document.querySelectorAll('.song-card').length===4);
+    await page.getByLabel('정렬',{exact:true}).selectOption('title');
+    await page.screenshot({path:resolve(artifacts,'carousel.png'),fullPage:true});
     await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'dense.osz'));
     const dense=page.locator('.song-card').filter({has:page.getByRole('heading',{name:'Dense loading regression',exact:true})});
     await dense.waitFor();

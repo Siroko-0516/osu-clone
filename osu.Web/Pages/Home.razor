@@ -14,11 +14,11 @@
 @inject NavigationManager Navigation
 @inject osu.Game.Database.Persistence.IRecordStore Records
 
-<PageTitle>osu! · Browser player</PageTitle>
+<PageTitle>Rhythm Deck · Unofficial web port</PageTitle>
 
-<main class="app-shell">
+<main class="app-shell" data-scene="@(gameplayResult is not null ? "result" : showPlayfield ? "playing" : showSettings ? "settings" : showHome && !Diagnostics ? "home" : "select")" data-chart="@highlight?.BeatmapPath">
     <header class="app-header">
-        <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><span aria-hidden="true">▮▥▮</span> Rhythm Deck</button>
+        <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><span aria-hidden="true">◉</span> Rhythm Deck <small>UNOFFICIAL</small></button>
         <nav class="header-actions" aria-label="Main navigation">
             <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy">Songs</button>
             <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy">Settings</button>
@@ -35,9 +35,9 @@
     {
         @* Browser adaptation of Screens/Menu/ButtonSystem and ButtonArea. *@
         <section class="deck @(menuExpanded ? "expanded" : "")" aria-label="Start menu" lang="ko" @onkeydown="MenuShortcut">
-            <div class="ticker"><span>♫ &nbsp; LOCAL PLAY</span><span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
+            <div class="ticker"><span>♫ &nbsp; @(highlight is null ? "LOCAL PLAY" : ScoreTitle(highlight.Id))</span><span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
             <button class="menu-disc" aria-label="메뉴 열기 또는 닫기" aria-expanded="@menuExpanded" autofocus disabled="@Busy" @onclick="ToggleMenu">
-                <span>beat!</span>
+                <img alt="" src="media/disc.png" draggable="false" />
             </button>
             @if (menuExpanded)
             {
@@ -178,12 +178,49 @@
 
     @if (!showPlayfield && !showSettings && (!showHome || Diagnostics))
     {
-        <section class="library-intro"><div><p class="eyebrow">YOUR MUSIC. YOUR RHYTHM.</p><h1>Choose your next beat.</h1><p class="muted">Import an .osz beatmap, pick a difficulty, and play.</p></div>
-            <label class="import-button">＋ Import beatmap<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
+        <section class="library-intro"><div><p class="eyebrow">SOLO &nbsp; / &nbsp; SONG SELECT</p><h1>곡 선택</h1></div>
+            <label class="import-button">＋ .osz 가져오기<InputFile OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
         </section>
         <p class="import-status" role="status">@beatmapImportStatus</p>
+        <div class="select-grid">
+        <aside class="details-wedge">
+            @if (highlight is { } pick && beatmapCatalog?.Sets.FirstOrDefault(item => item.Id == pick.SetId) is { } featured)
+            {
+                <div class="wedge-title">
+                    <small>@RulesetLabel(pick.RulesetId) &nbsp; / &nbsp; @pick.DifficultyName</small>
+                    <div class="track-title">@featured.Title</div>
+                    <strong>@featured.Artist</strong>
+                    <p>Mapped by @featured.Creator</p>
+                </div>
+                <div class="button-row">
+                    <button class="primary play-current" @onclick="() => SelectDifficulty(pick)" disabled="@(Busy || game is null || gameFailed)">▶ 플레이</button>
+                    @if (songPreview is not null) { <button disabled="@Busy" @onclick="StopSongPreviewAsync">■ 정지</button> }
+                    else { <button disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(pick)">♫ 미리듣기</button> }
+                </div>
+                <div class="local-top">
+                    <p class="eyebrow">LOCAL RANKING</p>
+                    @foreach (var best in savedScores.Where(item => item.BeatmapId == pick.Id).OrderByDescending(item => item.TotalScore).Take(5))
+                    {
+                        <div><span>@best.Date.ToLocalTime().ToString("d")</span><strong>@best.TotalScore.ToString("N0")</strong><span>@best.Accuracy.ToString("P2")</span></div>
+                    }
+                    @if (!savedScores.Any(item => item.BeatmapId == pick.Id)) { <p>이 난이도의 첫 기록을 남겨보세요.</p> }
+                </div>
+            }
+            else { <p class="track-title">곡을 선택하세요</p> }
+        </aside>
         <section class="song-library" aria-label="Imported songs">
-            <div class="library-toolbar"><label class="search-field"><span>Search</span><input @bind="SongSearch" @bind:event="oninput" placeholder="Title, artist or mapper" /></label><span class="muted">@(beatmapCatalog?.Sets.Count ?? 0) songs · @savedScores.Count scores</span></div>
+            <div class="library-toolbar"><label class="search-field"><span>Search</span><input disabled="@Busy" @bind="SongSearch" @bind:event="oninput" placeholder="곡명, 아티스트, 제작자" /></label><span class="muted">@(beatmapCatalog?.Sets.Count ?? 0) songs · @savedScores.Count scores</span></div>
+            <div class="filters">
+                <select aria-label="게임 모드" @bind="modeFilter" @bind:after="ResetCarousel" disabled="@Busy">
+                    <option value="-1">모든 모드</option>
+                    @for (int m = 0; m < 4; m++) { <option value="@m">@RulesetLabel(m)</option> }
+                </select>
+                <select aria-label="정렬" disabled="@Busy" @bind="sortBy" @bind:after="ResetCarousel">
+                    <option value="default">기본 순서</option><option value="title">곡명순</option><option value="artist">아티스트순</option><option value="creator">제작자순</option>
+                </select>
+                <button class="random-map" @onclick="RandomSong" disabled="@(Busy || game is null || !FilteredSets.Any())">⤨ 랜덤</button>
+            </div>
+            <div class="carousel">
             @if (beatmapCatalog is null || beatmapLoader is null)
             {
                 <div class="empty-state"><h2>Getting the player ready…</h2><p>Loading your local library and controls.</p></div>
@@ -196,24 +233,31 @@
             {
                 @foreach (var set in VisibleSets)
                 {
-                    <article class="song-card" @key="set.Id"><div class="song-art" aria-hidden="true">♪</div><div class="song-content"><p class="eyebrow">@set.Artist</p><h2>@set.Title</h2><p class="muted">Mapped by @set.Creator</p>
+                    <article class="song-card @(set.Id == highlight?.SetId ? "current" : "")" @key="set.Id"><button class="song-art" aria-label="@($"Preview {set.Title}")" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(Choices(set.Id).First())">♫</button><div class="song-content"><p class="eyebrow">@set.Artist</p><h2>@set.Title</h2><p class="muted">Mapped by @set.Creator</p>
                         <div class="difficulty-list">
-                            @foreach (var difficulty in beatmapCatalog.GetBeatmaps(set.Id))
+                            @foreach (var difficulty in Choices(set.Id))
                             {
-                                <div class="difficulty-actions" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span>@difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
+                                <div class="difficulty-actions @(highlight?.Id == difficulty.Id ? "chosen" : "")" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span>@difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
                             }
                         </div></div></article>
                 }
                 @if (!VisibleSets.Any()) { <div class="empty-state"><h2>No matching songs.</h2><p>Try a different title, artist or mapper.</p></div> }
                 <div class="pagination"><button disabled="@(songPage == 0)" @onclick="() => songPage--">Previous</button><span>Page @(songPage + 1)</span><button disabled="@(!HasMoreSongs)" @onclick="() => songPage++">Next</button></div>
             }
+            </div>
             <p class="selection-status" role="status">@selectionStatus</p>
             @if (songPreview is not null && game?.GameplaySession is null)
             {
-                <button @onclick="StopSongPreviewAsync" disabled="@Busy">Stop preview</button>
+                @if (highlight is null) { <button @onclick="StopSongPreviewAsync" disabled="@Busy">Stop preview</button> }
                 @if (songPreview.LoadError.Length > 0) { <p role="alert">@songPreview.LoadError</p> }
             }
         </section>
+        </div>
+        <div class="selection-footer">
+            <button class="selection-back" @onclick="OpenHome" disabled="@Busy">‹ 돌아가기</button>
+            <span>F2 랜덤 &nbsp; · &nbsp; Enter 플레이</span>
+            <button @onclick="ToggleSettings" disabled="@Busy">설정</button>
+        </div>
         @if (savedScores.Count > 0)
         {
             <section class="recent-scores"><p class="eyebrow">RECENT PLAYS</p><h2>Your local scores</h2>
@@ -231,7 +275,7 @@
             <div><dt>Runtime</dt><dd>@gameStatus</dd></div><div><dt>Renderer</dt><dd>@rendererStatus</dd></div><div><dt>Frames</dt><dd>@gameFrameCount</dd></div><div><dt>Input</dt><dd>@inputStatus</dd></div><div><dt>Storage</dt><dd>@fileStatus</dd></div><div><dt>Catalogue</dt><dd>@beatmapCatalogStatus</dd></div>
         </dl></section>
     }
-    <footer><details><summary>Credits · MIT</summary><p>Web adaptation · Rhythm Deck</p><pre class="licence">Copyright (c) 2025 ppy Pty Ltd &lt;contact@@ppy.sh&gt;.
+    <footer><details><summary>Credits · MIT</summary><p>Unofficial fan port. No affiliation with or endorsement by ppy Pty Ltd. osu! and its logo belong to their respective owners.</p><p>Source archive: osu-master · assets/lazer.png · Renatus test map (Soleily, machinetop_background.jpg) · Pippidon template normal-hitnormal.mp3. <a href="https://github.com/ppy/osu">Original project</a></p><p>Web adaptation · Rhythm Deck</p><pre class="licence">Copyright (c) 2025 ppy Pty Ltd &lt;contact@@ppy.sh&gt;.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -258,6 +302,30 @@ THE SOFTWARE.
     public bool Diagnostics { get; set; }
 
     private bool Original => !Diagnostics;
+    private osu.Game.Database.Persistence.BeatmapSnapshot? highlight;
+    private string sortBy = "default";
+    private int modeFilter = -1;
+
+    private IEnumerable<osu.Game.Database.Persistence.BeatmapSnapshot> Choices(string id) =>
+        beatmapCatalog!.GetBeatmaps(id).Where(item => modeFilter < 0 || item.RulesetId == modeFilter);
+
+    private void ResetCarousel()
+    {
+        songPage = 0;
+        highlight = FilteredSets.SelectMany(set => Choices(set.Id)).FirstOrDefault();
+    }
+
+    private async Task RandomSong()
+    {
+        var maps = FilteredSets.SelectMany(set => Choices(set.Id)).ToArray();
+        if (maps.Length == 0 || Busy) return;
+        int index = System.Random.Shared.Next(maps.Length);
+        if (maps.Length > 1 && maps[index].Id == highlight?.Id) index = (index + 1) % maps.Length;
+        highlight = maps[index];
+        songPage = FilteredSets.TakeWhile(set => set.Id != maps[index].SetId).Count() / 20;
+        await PreviewDifficulty(maps[index]);
+    }
+
     private bool showHome = true;
     private bool menuExpanded;
     private bool soloMenu;
@@ -453,13 +521,15 @@ THE SOFTWARE.
     }
     private string songSearch = "";
     private int songPage;
-    private string SongSearch { get => songSearch; set { songSearch = value; songPage = 0; } }
+    private string SongSearch { get => songSearch; set { songSearch = value; ResetCarousel(); } }
     private bool HasMoreSongs => FilteredSets.Skip((songPage + 1) * 20).Any();
     private IEnumerable<osu.Game.Database.Persistence.BeatmapSetSnapshot> VisibleSets => FilteredSets.Skip(songPage * 20).Take(20);
     private string selectionStatus = "Select a difficulty to load it.";
     private IEnumerable<osu.Game.Database.Persistence.BeatmapSetSnapshot> FilteredSets =>
         (beatmapCatalog?.Sets ?? Array.Empty<osu.Game.Database.Persistence.BeatmapSetSnapshot>())
-        .Where(set => string.IsNullOrWhiteSpace(songSearch) || $"{set.Artist} {set.Title} {set.Creator}".Contains(songSearch.Trim(), StringComparison.OrdinalIgnoreCase));
+        .Where(set => string.IsNullOrWhiteSpace(songSearch) || $"{set.Artist} {set.Title} {set.Creator}".Contains(songSearch.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(set => modeFilter < 0 || Choices(set.Id).Any())
+        .OrderBy(set => sortBy == "title" ? set.Title : sortBy == "artist" ? set.Artist : sortBy == "creator" ? set.Creator : "", StringComparer.OrdinalIgnoreCase);
 
     private static string RulesetLabel(int mode) => mode switch
     {
@@ -471,6 +541,7 @@ THE SOFTWARE.
         if (loadingDifficulty || importingBeatmap)
             return;
 
+        highlight = difficulty;
         loadingDifficulty = true;
         try
         {
@@ -538,6 +609,7 @@ THE SOFTWARE.
     {
         if (Busy || gameFailed || persistentStorage is null || audioModule is null
             || fileStore is null || game is null || beatmapLoader is null) return;
+        highlight = difficulty;
         loadingDifficulty = true;
         try
         {
@@ -711,6 +783,7 @@ THE SOFTWARE.
             keyBindingStore = await BrowserKeyBindingStore.CreateAsync(Records);
             persistence = await osu.Game.Database.Persistence.GamePersistence.CreateAsync(Records, settingsStore);
             beatmapCatalog = persistence.Beatmaps;
+            highlight = beatmapCatalog.Beatmaps.FirstOrDefault();
             savedScores = persistence.Scores.Values.OrderByDescending(item => item.Date).ToArray();
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
             keyBindingStatus = "Browser key bindings loaded";
@@ -911,6 +984,10 @@ THE SOFTWARE.
             }
 
             await beatmapCatalog.SaveSetAsync(package.Set, package.Beatmaps);
+            modeFilter = -1;
+            songSearch = "";
+            highlight = package.Beatmaps.FirstOrDefault();
+            songPage = FilteredSets.TakeWhile(item => item.Id != package.Set.Id).Count() / 20;
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
             beatmapImportStatus = $"Imported {package.Set.Artist} — {package.Set.Title} ({package.Beatmaps.Count} difficulties)";
         }
