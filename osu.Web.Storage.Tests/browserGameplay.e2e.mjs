@@ -28,13 +28,18 @@ const page = await browser.newPage({viewport:{width:1280,height:900}});
 page.setDefaultTimeout(60000);
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
+async function openSolo() {
+    await page.locator('.menu-disc').click();
+    await page.locator('.menu-play').click();
+    await page.locator('.enter-songs').click();
+}
 page.on('console',message=>{if(message.type()==='error') console.error('BROWSER:',message.text())});
 try {
     await page.goto(`http://127.0.0.1:${server.address().port}`, {waitUntil:'networkidle',timeout:120000});
     await page.getByText('Player ready', {exact:true}).waitFor({timeout:120000});
     await page.getByLabel('Start menu',{exact:true}).waitFor();
     await page.screenshot({path:resolve(artifacts,'menu.png'),fullPage:true});
-    await page.locator('.enter-songs').click();
+    await openSolo();
     await checkRendererPixels(page);
     await page.screenshot({path:resolve(artifacts,'library.png'),fullPage:true});
     // Menu navigation must not be swallowed by the game input bridge.
@@ -98,7 +103,7 @@ try {
         await page.screenshot({path:resolve(artifacts,`failure-mode-${mode}.png`),fullPage:true});
         await page.reload({waitUntil:'networkidle'});
         await page.getByText('Player ready',{exact:true}).waitFor();
-        await page.locator('.enter-songs').click();
+        await openSolo();
         if(mode===3) {
             const passive=page.locator('.song-card').filter({has:page.getByRole('heading',{name:'Browser smoke 3',exact:true})});
             await passive.locator('.difficulty-list button').first().click();
@@ -113,7 +118,7 @@ try {
     await page.reload({waitUntil:'networkidle'});
     await page.getByText('Player ready',{exact:true}).waitFor();
     await page.locator('.resume-card').waitFor();
-    await page.locator('.enter-songs').click();
+    await openSolo();
     assert.equal(await page.locator('.score-row').count(),4);
     assert.equal(await page.locator('.song-card').count(),4);
     await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'dense.osz'));
