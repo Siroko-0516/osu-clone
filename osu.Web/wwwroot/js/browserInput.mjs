@@ -1,12 +1,39 @@
 import { unlockAudio } from './browserAudio.mjs';
 
 // Preserve input edges between animation frames, including taps shorter than one frame.
-export function attachBrowserInput(canvas) {
+export function attachBrowserInput(canvas, useNativeTouch = () => true) {
     let active = true;
     const events = [];
     const keys = new Set();
     const buttons = new Set();
     const remove = [];
+    // Framework TouchSource is a fixed pool. DOM pointer IDs may be arbitrarily large.
+    const touches = new Map();
+    function touch(event, action) {
+        if (event.pointerType !== 'touch' || !useNativeTouch() || (action !== 'start' && !touches.has(event.pointerId))) return false;
+        event.preventDefault();
+        let point = touches.get(event.pointerId);
+        if (action === 'start') {
+            if (point || touches.size === 10) return true;
+            let slot = 0;
+            while (Array.from(touches.values()).some(t => t.slot === slot)) slot++;
+            point = { slot };
+            touches.set(event.pointerId, point);
+            unlockAudio();
+            canvas.focus({preventScroll:true});
+            canvas.setPointerCapture?.(event.pointerId);
+        }
+        if (!point) return true;
+        if (action !== 'cancel') {
+            position(event);
+            point.x = x;
+            point.y = y;
+        }
+        const pressed = action === 'start' || action === 'move';
+        events.push({kind:'touch',button:point.slot,pressed,x:point.x,y:point.y});
+        if (!pressed) touches.delete(event.pointerId);
+        return true;
+    }
     let pointerId = null;
     let x = 0, y = 0;
     const listen = (target, type, fn) => {
@@ -38,18 +65,19 @@ export function attachBrowserInput(canvas) {
     };
     const reset = () => {
         events.push({ kind: 'reset' });
+        touches.clear();
         keys.clear();
         buttons.clear();
         pointerId = null;
     };
     listen(canvas, 'pointermove', event => {
-        if (!active) return;
+        if (!active || touch(event, 'move')) return;
         if (pointerId !== null && pointerId !== event.pointerId) return;
         position(event);
         move();
     });
     listen(canvas, 'pointerdown', event => {
-        if (!active) return;
+        if (!active || touch(event, 'start')) return;
         unlockAudio();
         if (pointerId !== null && pointerId !== event.pointerId) return;
         event.preventDefault();
@@ -63,13 +91,18 @@ export function attachBrowserInput(canvas) {
         }
     });
     listen(window, 'pointerup', event => {
+        if (!active || touch(event, 'end')) return;
         if (pointerId !== event.pointerId) return;
         position(event);
         if (buttons.delete(event.button)) events.push({ kind: 'button', button: event.button, pressed: false, x, y });
         if (!buttons.size) pointerId = null;
     });
-    listen(canvas, 'lostpointercapture', releaseButtons);
-    listen(window, 'pointercancel', event => { if (event.pointerId === pointerId) releaseButtons(); });
+    const cancel = event => {
+        if (touches.has(event.pointerId)) touch(event, 'cancel');
+        else if (event.pointerId === pointerId) releaseButtons();
+    };
+    listen(canvas, 'lostpointercapture', cancel);
+    listen(window, 'pointercancel', cancel);
     listen(canvas, 'contextmenu', event => event.preventDefault());
     const isTextEntry = target => typeof target?.matches === 'function'
         && (target.matches('input, textarea, select') || target.isContentEditable);
@@ -98,6 +131,7 @@ export function attachBrowserInput(canvas) {
         heldKeys: () => [...keys],
         setKey,
         reset,
-        dispose() { for (const fn of remove) fn(); events.length = 0; keys.clear(); buttons.clear(); }
+        dispose() { for (const fn of remove) fn(); events.length = 0; touches.clear(); keys.clear(); buttons.clear(); }
     };
 }
+

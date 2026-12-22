@@ -60,3 +60,14 @@ with zipfile.ZipFile(root/'large.osz','w') as archive:
         chunk=bytes(1024*1024)
         for _ in range(96):
             video.write(chunk)
+
+# Long intro lets a real browser exercise the original skip target and failure flow.
+intro=dense.split('[HitObjects]')[0].replace('Dense loading regression','Intro and failure')+'[HitObjects]\n'
+intro+=''.join(f'256,192,{8500+i*350},1,0,0:0:0:0:\n' for i in range(8))
+intro_audio=io.BytesIO()
+with wave.open(intro_audio,'wb') as audio:
+    audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(8000)
+    audio.writeframes(sound.getvalue()[44:]*2)
+with zipfile.ZipFile(root/'intro.osz','w',zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr('intro.osu',intro)
+    archive.writestr('sound.wav',intro_audio.getvalue())

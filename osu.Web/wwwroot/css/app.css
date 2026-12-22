@@ -437,3 +437,39 @@ body{background:#151621;color:#f6f8ff}
 @media(prefers-reduced-motion:reduce){.rank-stamp strong,[data-scene=result] .gameplay-result{animation:none}}
 .canvas-panel .circle-numbers{position:absolute;inset:0;pointer-events:none}
 .search-field{white-space:nowrap}
+/* Ruleset modifiers and Player gameplay overlays. */
+.mods-toggle b,.play-mods{color:#ffdc73;font-weight:850;letter-spacing:.06em}
+.mods-toggle kbd{font-size:11px;opacity:.7}
+.mods-shade{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:12px;background:#080a12b8;backdrop-filter:blur(8px)}
+.mods-sheet{width:min(630px,100%);max-height:94dvh;overflow:auto;padding:22px;background:#23222f;border-radius:18px;box-shadow:0 16px 64px #0009}
+.mods-sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}
+.mods-sheet h2{margin:0;font-weight:900;font-size:28px}
+.mods-sheet button{font-size:14px;padding:10px 16px;border:none;border-radius:10px}
+.mod-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.mod-grid button{display:flex;gap:12px;align-items:center;background:#33313f;padding:13px 10px;text-align:left;--accent:#a3de65}
+.mod-grid button:nth-child(n+3){--accent:#ff7794}
+.mod-grid button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,#242333);box-shadow:inset 0 0 0 2px var(--accent)}
+.mod-grid b{display:grid;place-items:center;transform:skew(-9deg);width:44px;height:36px;flex:none;border-radius:8px;background:var(--accent);font-size:18px;color:#191825}
+.mod-grid span{font-weight:bold}
+.mod-grid small{display:block;color:#d1cad7;font-size:11px;font-weight:400;margin-top:3px}
+.mods-sheet .mods-done{margin-top:16px;display:block;width:100%;background:#cc3b80;color:#fff;font-weight:800}
+.play-mods,.skip-intro,.retry-hold{position:absolute;z-index:2}
+.play-mods{pointer-events:none;right:2%;top:12%;font-size:clamp(12px,2vh,20px);font-style:italic;text-shadow:0 1px 4px black}
+.skip-intro{right:0;bottom:7%;border-radius:32px 0 0 32px;padding:14px 24px;color:white;background:#273145df;border:1px solid #ffffff47;font-weight:750}
+.skip-intro kbd{font-size:12px;opacity:.7}
+.canvas-panel .retry-hold{opacity:0;pointer-events:none;left:50%;top:24%;transform:translateX(-50%);color:white;font-weight:800;background:#171823e6;border:0;overflow:hidden;z-index:8}
+.retry-hold.holding{opacity:1}
+.retry-hold.holding:after{content:"";position:absolute;inset:auto 0 0;height:4px;background:#fa6098;transform-origin:left;animation:hold-retry .5s linear}
+@keyframes hold-retry{from{transform:scaleX(0)}}
+.canvas-panel .fail-screen{background:radial-gradient(ellipse,#2e1726e8,#0b090fee)}
+.fail-screen h2{color:#ff719e}
+.fail-screen p{margin:0 0 10px}
+@media(max-width:760px){
+ .selection-footer .mods-toggle{min-width:45px;max-width:26vw;padding:0 4px}
+ .mods-toggle kbd,.footer-random kbd{display:none}
+ .mods-toggle b{display:block;font-size:10px}
+ .selection-footer .footer-random{min-width:46px;padding:0 4px}
+ .play-mods{top:16%}
+ .mods-sheet{padding:15px}
+}
+@media(max-width:520px){.mod-grid{grid-template-columns:1fr}.mod-grid button{padding:8px 10px}}

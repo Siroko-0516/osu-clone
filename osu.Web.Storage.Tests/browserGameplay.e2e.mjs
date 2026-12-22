@@ -46,6 +46,14 @@ try {
     await page.getByRole('button',{name:'Settings',exact:true}).focus();
     await page.keyboard.press('Tab');
     assert.notEqual(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Settings');
+    // Passive completion is intentional here. No Fail must keep scoring all objects.
+    const mods=async (...codes)=>{
+        await page.locator('.mods-toggle').click();
+        await page.locator('.mods-sheet header button').click();
+        for (const code of codes) await page.locator('[data-mod="'+code+'"]').click();
+        await page.locator('.mods-done').click();
+    };
+    await mods('NF');
     const failures=[];
     for (let mode=0;mode<4;mode++) {
       try {
@@ -135,6 +143,7 @@ try {
     await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'dense.osz'));
     const dense=page.locator('.song-card').filter({has:page.getByRole('heading',{name:'Dense loading regression',exact:true})});
     await dense.waitFor();
+    await mods('NF');
     for(let attempt=0;attempt<2;attempt++) {
         const started=Date.now();
         await dense.locator('.difficulty-list button').first().click();
@@ -171,6 +180,24 @@ try {
     console.log('PASS 96 MiB video archive import and reload');
     await page.screenshot({path:resolve(artifacts,'mobile-library.png'),fullPage:true});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'mobile layout must not overflow');
+    await page.setViewportSize({width:1100,height:615});
+    await page.locator('input[type=file]').setInputFiles(resolve(fixtures,'intro.osz'));
+    const intro=page.locator('.song-card').filter({has:page.getByRole('heading',{name:'Intro and failure',exact:true})});
+    await intro.waitFor();
+    await mods('NF','SD','HT','DT','HR','HD');
+    await intro.locator('.song-start').click();
+    await page.locator('.skip-intro').waitFor();
+    assert.equal(await page.locator('.play-mods').innerText(),'SD DT HD HR');
+    await page.keyboard.press('Space');
+    await page.locator('.skip-intro').waitFor({state:'hidden'});
+    await page.locator('.fail-screen').waitFor({timeout:35000});
+    assert.equal(await page.locator('.gameplay-result').count(),0);
+    await page.locator('.retry-failed').click();
+    await page.locator('.skip-intro').waitFor();
+    await page.getByRole('button',{name:'나가기',exact:true}).click();
+    await page.locator('.library-intro').waitFor();
+    assert.equal(await page.locator('.score-row').count(),4,'a failed run must not be saved as a pass');
+    console.log('PASS original mod selection, intro skip, failed attempt, retry and score isolation');
     assert.deepEqual(errors,[]);
     console.log('PASS persisted songs/scores, keyboard navigation and mobile layout');
 } catch (error) {

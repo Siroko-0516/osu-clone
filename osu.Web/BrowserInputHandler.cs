@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using osu.Framework.Input;
 using osu.Framework.Input.Handlers;
 using osu.Framework.Input.StateChanges;
 using osu.Framework.Platform;
@@ -24,6 +25,7 @@ public sealed class BrowserInputHandler : InputHandler
 {
     public override bool IsActive => Enabled.Value;
     public override string Description => "Browser pointer and keyboard";
+    private readonly Dictionary<TouchSource, Touch> touches = new();
     private readonly HashSet<Key> heldKeys = new();
     private readonly HashSet<MouseButton> heldButtons = new();
 
@@ -37,6 +39,14 @@ public sealed class BrowserInputHandler : InputHandler
 
         switch (input.Kind)
         {
+            case "touch":
+                if (input.Button is < 0 or >= 10) return;
+                var source = (TouchSource)input.Button;
+                var contact = new Touch(source, new Vector2(input.X, input.Y));
+                if (input.Pressed) touches[source] = contact;
+                else if (!touches.Remove(source)) return;
+                PendingInputs.Enqueue(new TouchInput(contact, input.Pressed));
+                break;
             case "move":
                 PendingInputs.Enqueue(new MousePositionAbsoluteInput { Position = new Vector2(input.X, input.Y) });
                 break;
@@ -71,6 +81,8 @@ public sealed class BrowserInputHandler : InputHandler
                 PendingInputs.Enqueue(new MouseScrollRelativeInput { Delta = new Vector2(input.X, input.Y), IsPrecise = true });
                 break;
             case "reset":
+                foreach (var active in touches.Values) PendingInputs.Enqueue(new TouchInput(active, false));
+                touches.Clear();
                 foreach (var held in heldKeys) PendingInputs.Enqueue(new KeyboardKeyInput(held, false));
                 foreach (var held in heldButtons) PendingInputs.Enqueue(new MouseButtonInput(held, false));
                 heldKeys.Clear();
@@ -95,4 +107,3 @@ public sealed class WebGameHost : BrowserGameHost
     }
     protected override IEnumerable<InputHandler> CreateAvailableInputHandlers() => new[] { BrowserInput };
 }
-

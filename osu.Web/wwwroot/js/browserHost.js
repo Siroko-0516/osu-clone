@@ -375,6 +375,54 @@ export async function startBrowserHost(target, dotnetReference) {
         event.preventDefault();
         reportKeyboardState(`${event.code} up`);
     }, { capture: true });
+    // Original GlobalAction bindings. Confirm only a continuous hold during this attempt.
+    let timer, retryButton;
+    const cancelRetry = () => {
+        clearTimeout(timer);
+        retryButton?.classList.remove('holding');
+        retryButton = undefined;
+    };
+    listeners.push(cancelRetry);
+    listen(window, 'blur', cancelRetry);
+    listen(window, 'keyup', event => {
+        if (['Backquote','KeyR','ControlLeft','ControlRight'].includes(event.code)) cancelRetry();
+    }, {capture:true});
+    listen(window, 'keydown', event => {
+        const find = selector => document.querySelector?.(selector);
+        if (event.target?.matches?.('input,textarea,select,[contenteditable=true]')) return;
+        if (find('.mods-sheet')) {
+            if (['F1','Escape','Enter'].includes(event.code)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (!event.repeat) find('.mods-done')?.click();
+            }
+            return;
+        }
+        if (event.code === 'F1' && find('.mods-toggle')) {
+            event.preventDefault();
+            if (!event.repeat) find('.mods-toggle').click();
+            return;
+        }
+        if (event.code === 'Space' && find('.skip-intro') && !rulesetKeys[ruleset]?.has(event.code)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat) find('.skip-intro').click();
+            return;
+        }
+        if (!(event.code === 'Backquote' || (event.ctrlKey && event.code === 'KeyR'))) return;
+        const button = find('.retry-hold');
+        if (!button || event.shiftKey || event.altKey || event.metaKey) return;
+        if (event.code === 'Backquote' && rulesetKeys[ruleset]?.has('Backquote')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat || retryButton) return;
+        retryButton = button;
+        retryButton.classList.add('holding');
+        timer = setTimeout(() => {
+            cancelRetry();
+            if (button.isConnected && !document.hidden) button.click();
+        }, 500);
+    }, {capture:true});
     const pause = toggle => {
         if (dotnet) void dotnet.invokeMethodAsync("PauseFromBrowser", toggle).catch(() => {});
     };
@@ -402,7 +450,7 @@ export async function startBrowserHost(target, dotnetReference) {
     });
 
     resize();
-    inputBridge = attachBrowserInput(canvas);
+    inputBridge = attachBrowserInput(canvas, () => ruleset === 'osu');
     pointer.x = canvas.width / 2;
     pointer.y = canvas.height / 2;
     await dotnet.invokeMethodAsync("ReportRenderer", `WebGL2 · ${gl.getParameter(gl.RENDERER)}`);

@@ -124,7 +124,7 @@ namespace osu.Web
                 inputLayer.Remove(child, disposeImmediately: true);
         }
 
-        public Task LoadBeatmapAsync(IBeatmap beatmap, Ruleset ruleset, Track track)
+        public Task LoadBeatmapAsync(IBeatmap beatmap, Ruleset ruleset, Track track, IReadOnlyList<osu.Game.Rulesets.Mods.Mod> mods)
         {
             ArgumentNullException.ThrowIfNull(beatmap);
             ArgumentNullException.ThrowIfNull(ruleset);
@@ -144,7 +144,7 @@ namespace osu.Web
                         beatmap,
                         ruleset,
                         track,
-                        skinSource.CreateRulesetSkin(ruleset, beatmap));
+                        skinSource.CreateRulesetSkin(ruleset, beatmap), mods);
                     idleLayer.Hide();
                     inputLayer.Child = nextSession;
                     GameplaySession = nextSession;
@@ -166,6 +166,7 @@ namespace osu.Web
             });
         }
 
+        public void SkipIntro() => Schedule(() => GameplaySession?.SkipIntro());
         public void PauseGameplay() => Schedule(() => GameplaySession?.Pause());
         public void ResumeGameplay() => Schedule(() => GameplaySession?.Resume());
         public void RestartGameplay() => Schedule(() => GameplaySession?.Restart());

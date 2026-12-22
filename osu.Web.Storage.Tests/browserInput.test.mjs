@@ -78,3 +78,31 @@ test('input bridge preserves short taps, focus release, and scaled pointer coord
         delete globalThis.document;
     }
 });
+
+test('standard passes independent touch sources through holds, short taps, capture loss and blur', () => {
+    globalThis.window = new EventTarget();
+    globalThis.document = new EventTarget();
+    globalThis.AudioContext = class { async resume() {} async close() {} };
+    const canvas = new EventTarget();
+    canvas.width=800; canvas.height=600; canvas.focus=()=>{};
+    canvas.getBoundingClientRect=()=>({left:20,top:30,width:400,height:300});
+    const bridge=attachBrowserInput(canvas);
+    const emit=(target,name,pointerId,clientX=31)=>target.dispatchEvent(Object.assign(
+        new Event(name,{cancelable:true}),{pointerId,pointerType:'touch',clientX,clientY:40,button:0}));
+    try {
+        emit(canvas,'pointerdown',500);
+        emit(canvas,'pointerdown',77,90);
+        emit(canvas,'pointermove',500,61);
+        emit(window,'pointerup',77,95);
+        emit(canvas,'lostpointercapture',77);
+        emit(canvas,'pointerdown',73,190);
+        emit(window,'pointercancel',500);
+        emit(window,'blur',0);
+        emit(window,'pointerup',73);
+        assert.deepEqual(bridge.drain().map(e=>[e.kind,e.button,e.pressed,e.x]),[
+            ['touch',0,true,22],['touch',1,true,140],['touch',0,true,82],
+            ['touch',1,false,150],['touch',1,true,340],['touch',0,false,82],
+            ['reset',undefined,undefined,undefined]
+        ]);
+    } finally {bridge.dispose();disposeAudio();}
+});

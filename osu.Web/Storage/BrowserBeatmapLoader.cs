@@ -29,7 +29,7 @@ public sealed class BrowserBeatmapLoader : IDisposable
         rulesets = new AssemblyRulesetStore(discoverFromDisk: false);
     }
 
-    public IBeatmap Load(string difficultyId, bool browserAudio = false)
+    public IBeatmap Load(string difficultyId, bool browserAudio = false, IReadOnlyList<osu.Game.Rulesets.Mods.Mod>? mods = null)
     {
         BeatmapSnapshot difficulty = catalogue.Beatmaps.SingleOrDefault(map => map.Id == difficultyId)
                                      ?? throw new InvalidDataException("The selected difficulty is no longer in the library.");
@@ -49,7 +49,7 @@ public sealed class BrowserBeatmapLoader : IDisposable
             throw new InvalidDataException("The stored mode does not match the difficulty file. Import the beatmap again.");
 
         var working = new FlatWorkingBeatmap(decoded);
-        return working.GetPlayableBeatmap(decoded.BeatmapInfo.Ruleset);
+        return working.GetPlayableBeatmap(decoded.BeatmapInfo.Ruleset, mods ?? Array.Empty<osu.Game.Rulesets.Mods.Mod>());
     }
 
     private static void ValidateResourcePath(string root, string path)

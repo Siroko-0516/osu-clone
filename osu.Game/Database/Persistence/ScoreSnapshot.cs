@@ -14,5 +14,6 @@ namespace osu.Game.Database.Persistence
         long TotalScore,
         double Accuracy,
         DateTimeOffset Date,
-        string PlayerName);
+        string PlayerName,
+        string Mods = "");
 }

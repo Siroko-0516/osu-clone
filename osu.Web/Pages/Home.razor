@@ -134,7 +134,26 @@
             <canvas class="circle-numbers" aria-hidden="true"></canvas>
             <div class="argon-cursor" aria-hidden="true"></div>
             <osu.Web.Components.GameplayHud Session="@(game?.GameplaySession)" />
-            @if (selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal) && gameplayResult is null)
+            @if (showPlayfield && gameplayResult is null && !Busy)
+            {
+                <button class="retry-hold" aria-label="빠른 재시작" tabindex="-1" @onclick="RestartGameplay">다시 시작</button>
+                @if (playingMods.Length > 0) { <span class="play-mods">@playingMods</span> }
+                @if (showSkip && !gameplayPaused && !audioNeedsGesture)
+                {
+                    <button class="skip-intro" @onclick="SkipIntro">인트로 건너뛰기 <kbd>Space</kbd> »</button>
+                }
+            }
+            @if (attemptFailed && gameplayResult is null)
+            {
+                <div class="pause-overlay fail-screen">
+                    <p class="eyebrow">@selectedBeatmap?.Metadata.Title · @selectedDifficulty?.DifficultyName @playingMods</p>
+                    <h2>플레이 실패</h2>
+                    <p>@(game?.GameplaySession?.ScoreProcessor.TotalScore.Value.ToString("N0")) 점 · 최대 @(game?.GameplaySession?.ScoreProcessor.HighestCombo.Value)×</p>
+                    <button class="primary retry-failed" @onclick="RestartGameplay" disabled="@Busy">다시 시작</button>
+                    <button @onclick="ReturnToLibrary" disabled="@Busy" aria-label="Back to songs">곡 선택으로</button>
+                </div>
+            }
+            else if (selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal) && gameplayResult is null)
             {
                 <div class="pause-overlay"><h2>맵을 열 수 없어요</h2><button @onclick="ReturnToLibrary">곡 선택으로</button></div>
             }
@@ -176,7 +195,7 @@
                 <div>
                     <p class="eyebrow">@RulesetLabel(highlight?.RulesetId ?? 0) &nbsp; / &nbsp; RESULTS</p>
                     <h1>@selectedBeatmap?.Metadata.Title</h1>
-                    <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty</span>
+                    <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty @playingMods</span>
                 </div>
             </div>
             <div data-rank="@gameplayResult.Rank" class="rank-stamp" aria-label="Rank" style="@GaugeStyle(gameplayResult)">
@@ -228,7 +247,7 @@
                     <p class="eyebrow">LOCAL RANKING</p>
                     @foreach (var best in savedScores.Where(item => item.BeatmapId == pick.Id).OrderByDescending(item => item.TotalScore).Take(5))
                     {
-                        <div><span>@best.Date.ToLocalTime().ToString("d")</span><strong>@best.TotalScore.ToString("N0")</strong><span>@best.Accuracy.ToString("P2")</span></div>
+                        <div><span>@best.Date.ToLocalTime().ToString("d") @best.Mods</span><strong>@best.TotalScore.ToString("N0")</strong><span>@best.Accuracy.ToString("P2")</span></div>
                     }
                     @if (!savedScores.Any(item => item.BeatmapId == pick.Id)) { <p>이 난이도의 첫 기록을 남겨보세요.</p> }
                 </div>
@@ -287,15 +306,33 @@
         </div>
         <div class="selection-footer">
             <button class="selection-back" @onclick="OpenHome" disabled="@Busy">‹ 돌아가기</button>
+            <button class="mods-toggle" disabled="@Busy" @onclick="() => modsOpen = true">Mods <kbd>F1</kbd> <b>@string.Join(" ", selectedMods)</b></button>
             <button class="footer-random" @onclick="RandomSong" disabled="@(Busy || game is null || !FilteredSets.Any())">랜덤 <kbd>F2</kbd></button>
             <button class="footer-start" disabled="@(highlight is null || Busy || game is null || gameFailed)" @onclick="() => PlaySet(highlight!.SetId)"><span>플레이</span><img src="media/disc.png" alt="" /></button>
         </div>
+        @if (modsOpen)
+        {
+            <div class="mods-shade" @onclick="() => modsOpen = false">
+                <section class="mods-sheet" role="dialog" aria-modal="true" aria-label="게임 모드 설정" @onclick:stopPropagation>
+                    <header><h2>Mods</h2><button @onclick="() => selectedMods.Clear()">초기화</button></header>
+                    <div class="mod-grid">
+                    @foreach (var option in modOptions)
+                    {
+                        <button data-mod="@option.Code" aria-pressed="@(selectedMods.Contains(option.Code) ? "true" : "false")" @onclick="() => ToggleMod(option.Code)">
+                            <b>@option.Code</b><span>@option.Name<small>@option.Description</small></span>
+                        </button>
+                    }
+                    </div>
+                    <button class="primary mods-done" @onclick="() => modsOpen = false">완료</button>
+                </section>
+            </div>
+        }
         @if (savedScores.Count > 0)
         {
             <section class="recent-scores"><p class="eyebrow">RECENT PLAYS</p><h2>최근 기록</h2>
                 @foreach (var score in savedScores.Take(5))
                 {
-                    <div class="score-row"><span>@ScoreTitle(score.BeatmapId)<small>@RulesetLabel(score.RulesetId) · @score.Date.ToLocalTime().ToString("g")</small></span><strong>@score.TotalScore.ToString("N0") <small>@score.Accuracy.ToString("P2")</small></strong></div>
+                    <div class="score-row"><span>@ScoreTitle(score.BeatmapId)<small>@RulesetLabel(score.RulesetId) @score.Mods · @score.Date.ToLocalTime().ToString("g")</small></span><strong>@score.TotalScore.ToString("N0") <small>@score.Accuracy.ToString("P2")</small></strong></div>
                 }
             </section>
         }
@@ -401,6 +438,36 @@ THE SOFTWARE.
         showHome = false;
         await SelectDifficulty(recent);
     }
+    private static readonly (string Code, string Name, string Description)[] modOptions =
+    {
+        ("NF", "No Fail", "체력이 0이 되어도 계속 플레이"),
+        ("HT", "Half Time", "0.75배속"),
+        ("SD", "Sudden Death", "콤보가 끊기면 실패"),
+        ("DT", "Double Time", "1.5배속"),
+        ("HD", "Hidden", "노트가 미리 사라짐 · 스탠다드 전용"),
+        ("HR", "Hard Rock", "상하 반전과 난이도 증가 · 스탠다드 전용")
+    };
+    private readonly HashSet<string> selectedMods = new();
+    private bool modsOpen;
+    private bool attemptFailed;
+    private bool showSkip;
+    private string playingMods = "";
+
+    private void ToggleMod(string code)
+    {
+        if (!selectedMods.Add(code)) { selectedMods.Remove(code); return; }
+        string? opposite = code switch { "NF" => "SD", "SD" => "NF", "DT" => "HT", "HT" => "DT", _ => null };
+        if (opposite is not null) selectedMods.Remove(opposite);
+    }
+
+    private void SkipIntro()
+    {
+        if (Busy || gameplayPaused || !showSkip) return;
+        game?.SkipIntro();
+        focusRequested = true;
+        showSkip = false;
+    }
+
     private bool showSettings;
     private bool showPlayfield;
     private bool gameplayPaused;
@@ -426,7 +493,7 @@ THE SOFTWARE.
     }
     private async Task TogglePause()
     {
-        if (game?.GameplaySession is null || gameplayResult is not null || Busy) return;
+        if (game?.GameplaySession is null || gameplayResult is not null || Busy || attemptFailed) return;
         gameplayPaused = !gameplayPaused;
         if (gameplayPaused)
         {
@@ -444,7 +511,7 @@ THE SOFTWARE.
     [JSInvokable]
     public async Task PauseFromBrowser(bool toggle)
     {
-        if (game?.GameplaySession is null || gameplayResult is not null || Busy) return;
+        if (game?.GameplaySession is null || gameplayResult is not null || Busy || attemptFailed) return;
         if (toggle || !gameplayPaused) await TogglePause();
         await InvokeAsync(StateHasChanged);
     }
@@ -459,7 +526,7 @@ THE SOFTWARE.
         if (persistence is null || selectedDifficulty is null) return;
         var score = new osu.Game.Database.Persistence.ScoreSnapshot(Guid.NewGuid().ToString("N"),
             selectedDifficulty.Id, selectedDifficulty.RulesetId, result.Score, result.Accuracy,
-            DateTimeOffset.UtcNow, "Local player");
+            DateTimeOffset.UtcNow, "Local player", playingMods);
         try
         {
             await persistence.Scores.SaveAsync(score.Id, score);
@@ -546,6 +613,7 @@ THE SOFTWARE.
 
     private async Task ReturnToLibrary()
     {
+        modsOpen = showSkip = attemptFailed = false;
         await StopSongPreviewAsync();
         if (module is not null) await module.InvokeVoidAsync("exitFullscreen");
         selectedBeatmap = null;
@@ -584,6 +652,7 @@ THE SOFTWARE.
         if (loadingDifficulty || importingBeatmap)
             return;
 
+        modsOpen = showSkip = attemptFailed = false;
         highlight = difficulty;
         loadingDifficulty = true;
         try
@@ -595,6 +664,7 @@ THE SOFTWARE.
             // direct user gesture. File hydration below may otherwise lose it.
             audioModule.InvokeVoid("unlockAudio");
             await StopSongPreviewAsync();
+            gameplayPaused = false;
             selectedDifficulty = null;
             selectedBeatmap = null;
             gameplayResult = null;
@@ -613,8 +683,14 @@ THE SOFTWARE.
             selectionStatus = "Decoding difficulty…";
             await InvokeAsync(StateHasChanged);
             await Task.Delay(1);
-            var loaded = beatmapLoader.Load(difficulty.Id, browserAudio: true);
             string mode = difficulty.RulesetId switch { 0 => "osu", 1 => "taiko", 2 => "catch", 3 => "mania", _ => throw new InvalidDataException("Unsupported mode.") };
+            var ruleset = RulesetFor(mode);
+            var mods = modOptions.Where(option => selectedMods.Contains(option.Code))
+                .Where(option => mode == "osu" || (option.Code != "HR" && option.Code != "HD"))
+                .Select(option => ruleset.CreateModFromAcronym(option.Code) ?? throw new InvalidDataException("Unsupported mod: " + option.Code))
+                .ToArray();
+            playingMods = string.Join(" ", mods.Select(m => m.Acronym));
+            var loaded = beatmapLoader.Load(difficulty.Id, browserAudio: true, mods: mods);
             if (mode == "mania") maniaKeys = (int)loaded.Difficulty.CircleSize;
             await SelectMode(mode);
 
@@ -624,7 +700,7 @@ THE SOFTWARE.
             gameplayPaused = false;
             focusRequested = true;
             await InvokeAsync(StateHasChanged);
-            try { await game.LoadBeatmapAsync(loaded, CurrentRuleset, nextTrack); }
+            try { await game.LoadBeatmapAsync(loaded, ruleset, nextTrack, mods); }
             catch { nextTrack.Dispose(); throw; }
             songPreview = nextTrack;
             selectedDifficulty = difficulty;
@@ -653,6 +729,7 @@ THE SOFTWARE.
     {
         if (Busy || gameFailed || persistentStorage is null || audioModule is null
             || fileStore is null || game is null || beatmapLoader is null) return;
+        modsOpen = showSkip = attemptFailed = false;
         highlight = difficulty;
         loadingDifficulty = true;
         try
@@ -693,7 +770,8 @@ THE SOFTWARE.
         .Where(key => ((int)key >= 1 && (int)key <= 130) || ((int)key >= 132 && (int)key <= 134))
         .DistinctBy(key => (int)key).ToArray();
     private int CurrentVariant => selectedMode == "mania" ? maniaKeys : 0;
-    private osu.Game.Rulesets.Ruleset CurrentRuleset => selectedMode switch
+    private osu.Game.Rulesets.Ruleset CurrentRuleset => RulesetFor(selectedMode);
+    private static osu.Game.Rulesets.Ruleset RulesetFor(string mode) => mode switch
     {
         "mania" => new ManiaRuleset(), "taiko" => new TaikoRuleset(), "catch" => new CatchRuleset(), _ => new OsuRuleset()
     };
@@ -1002,6 +1080,7 @@ THE SOFTWARE.
         try
         {
             await StopSongPreviewAsync();
+            gameplayPaused = false;
             selectedDifficulty = null;
             selectedBeatmap = null;
             selectionStatus = "난이도를 누르면 바로 시작합니다.";
@@ -1268,8 +1347,29 @@ THE SOFTWARE.
                 }
                 consecutiveFrameFailures = 0;
 
-                if (gameplayResult is null && game?.GameplaySession is { IsReady: true } completed
-                    && completed.ScoreProcessor.HasCompleted.Value)
+                if (!Busy && gameplayResult is null && !attemptFailed && game?.GameplaySession is { IsReady: true } active)
+                {
+                    // Wait until NewResult has fed both processors, including the fatal judgement.
+                    if (active.GameplayState.HasFailed)
+                    {
+                        attemptFailed = gameplayPaused = true;
+                        showSkip = focusRequested = false;
+                        songPreview?.Stop();
+                        game.PauseGameplay();
+                        if (module is not null) await module.InvokeVoidAsync("setGameplayActive", false);
+                        active.ScoreProcessor.FailScore(active.GameplayState.Score.ScoreInfo);
+                        await InvokeAsync(StateHasChanged);
+                        return;
+                    }
+                    if (showSkip != active.CanSkip)
+                    {
+                        showSkip = active.CanSkip;
+                        await InvokeAsync(StateHasChanged);
+                    }
+                }
+
+                if (!Busy && !attemptFailed && gameplayResult is null && game?.GameplaySession is { IsReady: true } completed
+                    && !completed.GameplayState.HasFailed && completed.ScoreProcessor.HasCompleted.Value)
                 {
                     var score = completed.ScoreProcessor;
                     gameplayResult = new PlayResult(selectedDifficulty?.DifficultyName ?? "",
