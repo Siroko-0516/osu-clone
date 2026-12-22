@@ -125,3 +125,87 @@ new MutationObserver(updateBackground).observe(root, {
   attributeFilter: ["data-chart"],
 });
 updateBackground();
+
+import { previewSpectrum } from "./browserAudio.mjs";
+
+// Port of Screens/Menu/LogoVisualisation.cs. Draw only while the menu is visible.
+const bins = new Uint8Array(256);
+const levels = new Float32Array(200);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let spectrumRequest, lastDraw = 0, offset = 0, lastSample = 0;
+function scheduleSpectrum() {
+  cancelAnimationFrame(spectrumRequest);
+  spectrumRequest = requestAnimationFrame(spectrumFrame);
+}
+function spectrumFrame(now) {
+  const surface = root.querySelector(".spectrum");
+  if (!surface || reducedMotion.matches || document.hidden) return;
+  scheduleSpectrum();
+  if (now - lastDraw < 32) return;
+  const elapsed = Math.min(500, now - lastDraw);
+  lastDraw = now;
+  const ctx = surface.getContext("2d");
+  ctx.clearRect(0, 0, 720, 720);
+  const sample = now - lastSample > 50;
+  if (sample) {
+    previewSpectrum(bins);
+    offset = (offset + 5) % 200;
+    lastSample = now;
+  }
+  ctx.save();
+  ctx.translate(360, 360);
+  ctx.fillStyle = "rgba(255,255,255,.12)";
+  for (let i = 0; i < 200; i++) {
+    const value = sample ? bins[(i + offset) % 200] / 510 : 0;
+    levels[i] = Math.max(value, levels[i] - elapsed * .0024 * (levels[i] + .03));
+    if (levels[i] < .005) continue;
+    for (let round = 0; round < 5; round++) {
+      ctx.save();
+      ctx.rotate((i / 200 + round / 5) * Math.PI * 2);
+      ctx.fillRect(192, -3, levels[i] * 237, 6);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+let menuCanvas;
+function syncSpectrum() {
+  const surface = root.querySelector(".spectrum");
+  if (surface !== menuCanvas) {
+    menuCanvas = surface;
+    if (surface) {
+      levels.fill(0);
+      scheduleSpectrum();
+    }
+  }
+}
+new MutationObserver(syncSpectrum).observe(root, { childList:true, subtree:true });
+syncSpectrum();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && menuCanvas) scheduleSpectrum();
+});
+
+// ArgonCursor.cs colours and press expansion. Keep pointer input on the game canvas.
+let cursor, down = false;
+function locate(event) {
+  if (!event.target.matches(".canvas-panel canvas")) return;
+  cursor = event.target.parentNode.querySelector(".argon-cursor");
+  if (!cursor) return;
+  const rect = event.target.getBoundingClientRect();
+  cursor.style.transform = 'translate3d(' + (event.clientX - rect.left) + 'px,' +
+    (event.clientY - rect.top) + 'px,0)';
+  cursor.classList.toggle("pressed", down);
+  cursor.classList.add("visible");
+}
+root.addEventListener("pointermove", locate);
+root.addEventListener("pointerdown", event => {down = true; locate(event);});
+for (const name of ["pointerup", "pointercancel", "blur"]) {
+  window.addEventListener(name, event => {
+    down = false;
+    cursor?.classList.remove("pressed");
+    if (event.pointerType === "touch" || name === "blur") cursor?.classList.remove("visible");
+  });
+}
+root.addEventListener("pointerout", event => {
+  if (event.target.matches(".canvas-panel canvas")) cursor?.classList.remove("visible");
+});

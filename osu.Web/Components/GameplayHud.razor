@@ -4,9 +4,10 @@
 @if (Session is { IsClosed: false } session)
 {
     <div class="gameplay-hud" aria-label="Gameplay score">
+        <progress class="song-progress" aria-label="곡 진행률" max="@Math.Max(1, session.Track.Length).ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@Math.Max(0, session.Clock.CurrentTime).ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
         <progress class="hp" aria-label="체력" max="1" value="@(session.HealthProcessor.Health.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))"></progress>
-        <span class="hud-score"><small>SCORE</small><strong>@session.ScoreProcessor.TotalScore.Value.ToString("D8")</strong></span>
-        <span class="hud-accuracy"><small>ACCURACY</small><strong>@session.ScoreProcessor.Accuracy.Value.ToString("P2")</strong></span>
+        <span class="hud-score"><small>SCORE</small><strong>@session.ScoreProcessor.TotalScore.Value.ToString("D1")</strong></span>
+        <span class="hud-accuracy"><small>ACCURACY</small><strong>@session.ScoreProcessor.Accuracy.Value.ToString("P2").Replace(" ", "")</strong></span>
         <span class="hud-combo"><small>COMBO</small><strong>@(session.ScoreProcessor.Combo.Value)×</strong></span>
     </div>
 }

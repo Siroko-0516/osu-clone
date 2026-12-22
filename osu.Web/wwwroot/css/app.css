@@ -314,3 +314,124 @@ body{background:#151621;color:#f6f8ff}
  .gameplay-result .button-row button{padding:8px 10px}
 }
 @media(prefers-reduced-motion:reduce){.tri-field{display:none}}
+
+/* MainMenu, ButtonSystem and LogoVisualisation */
+.app-shell[data-scene=home] .app-header{position:absolute;top:0;width:100%;background:linear-gradient(#16151ec9,transparent);box-shadow:none}
+[data-scene=home] .deck{height:100dvh;min-height:365px}
+.deck .ticker{top:var(--nav);background:none;padding:0 2vw;min-height:38px}
+.deck .ticker .quick-start{margin-right:auto;flex:none;background:#cc3175;padding:8px 18px;border-radius:22px;font-weight:750;color:white;box-shadow:0 3px 0 #7c234f}
+.deck .ticker .quick-start:hover{background:#f560a6}
+.deck .menu-disc{padding:0;isolation:isolate}
+.menu-disc .spectrum{position:absolute;width:170%;height:170%;left:-35%;top:-35%;pointer-events:none;z-index:-1}
+.deck.expanded .menu-disc{left:25%}
+.deck .ribbon{padding-left:39%;background:#323232db}
+.deck .ribbon :is(button,.import-button){flex:0 1 140px;height:100px;transform:skew(-11.31deg);transition:flex-basis .45s cubic-bezier(.22,1.6,.45,1),filter .25s}
+.deck .ribbon .import-button{background:#ea0}
+.deck .ribbon .menu-browse{background:#a5cc00}
+@media(hover:hover){.deck .ribbon :is(button,.import-button):hover{flex-basis:210px}}
+@media(max-width:760px){
+ .deck.expanded .menu-disc{left:50%}
+ .deck .ribbon{padding:0 12px}
+ .deck .ribbon :is(button,.import-button){height:80px;font-size:13px}
+ .deck .ticker .quick-start{padding:7px 12px}
+}
+@media(max-height:470px){.deck .ticker{min-height:28px}.deck .menu-hint{padding:9px}.deck .menu-disc{width:min(43vh,44vw)}}
+
+/* Playfield. Keep the full canvas available to the original input manager. */
+[data-scene=playing] .play-section{position:relative;isolation:isolate;background:#07060a;overflow:hidden}
+[data-scene=playing] .canvas-panel{background:linear-gradient(#030306dd,#020206e8),var(--cover) center/cover;isolation:isolate;box-shadow:none}
+[data-scene=playing] .canvas-panel canvas{mix-blend-mode:screen;cursor:none;box-shadow:none}
+[data-scene=playing] .play-heading{position:absolute;z-index:3;top:6px;left:50%;transform:translateX(-50%);padding:0;gap:0}
+[data-scene=playing] .play-heading>div:first-child{display:none}
+[data-scene=playing] .play-heading .button-row{gap:1px;padding:0;border-radius:18px;background:#1715217a;opacity:.64;transition:opacity .2s}
+[data-scene=playing] .play-heading .button-row:hover{opacity:1}
+[data-scene=playing] .play-heading .button-row button{width:35px;height:32px;border:0;padding:0;background:none;font:700 17px/1 system-ui;border-radius:16px}
+[data-scene=playing] .play-heading .button-row button:hover{background:#fc618f}
+[data-scene=playing]:has(.pause-overlay) .play-heading{visibility:hidden}
+[data-mode=osu] .touch-controls{display:none}
+[data-scene=playing] .touch-controls{background:#11101b}
+[data-scene=playing] .touch-key{border-radius:7px;background:#302e3b}
+[data-scene=playing] .touch-key:active{background:#fc618f}
+.argon-cursor{width:32px;height:32px;position:absolute;pointer-events:none;top:-16px;left:-16px;opacity:0;transition:opacity .15s;filter:drop-shadow(0 0 6px #fc618fbb)}
+.argon-cursor.visible{opacity:1}
+.argon-cursor:before,.argon-cursor:after{content:"";position:absolute;border-radius:50%;transition:transform .1s}
+.argon-cursor:before{inset:0;background:linear-gradient(#a0294966,#8a233566) padding-box,linear-gradient(#fc618f,#bb1a41) border-box;border:4px solid transparent;box-shadow:inset 0 0 0 1.5px #fffd;mask:radial-gradient(closest-side,#0005 63%,#000 66%)}
+.argon-cursor:after{inset:38%;background:white;box-shadow:0 0 6px #abffff}
+.argon-cursor.pressed:before{transform:scale(1.23)}
+/* ArgonSkin HUD anchors, health path, song progress and counters */
+.gameplay-hud{--unit:min(.077vw,.13vh);font-family:"Arial Rounded MT Bold",system-ui,sans-serif}
+.gameplay-hud .hp{appearance:none;left:3.9%;top:3%;width:23.44%;height:clamp(5px,calc(12 * var(--unit)),14px);background:#fff3;box-shadow:0 0 12px #7ed7fd80;accent-color:white}
+.gameplay-hud .hp::-webkit-progress-bar{background:#ffffff1f}
+.gameplay-hud .hp::-webkit-progress-value{background:#fff;border-radius:20px;transition:width .14s}
+.gameplay-hud:before{content:"";position:absolute;top:calc(3% + max(2px,6 * var(--unit)));left:0;width:3.5%;height:2px;background:#fffd}
+.gameplay-hud .hud-score{top:calc(3% + max(10px,20 * var(--unit)));left:3.9%;right:auto;text-align:right;min-width:15.63%}
+.gameplay-hud .hud-accuracy{top:2%;right:1.6%;color:white;text-align:right}
+.gameplay-hud .hud-combo{left:2.8%;bottom:4%}
+.gameplay-hud span{display:flex;flex-direction:column-reverse;text-shadow:0 1px 5px #000a}
+.gameplay-hud span strong{font-size:clamp(18px,calc(38 * var(--unit)),60px);line-height:1.08;letter-spacing:-.04em;font-weight:750}
+.gameplay-hud .hud-combo strong{font-size:clamp(27px,calc(54 * var(--unit)),84px);font-style:normal}
+.gameplay-hud span small{display:block;font-size:clamp(8px,calc(13 * var(--unit)),17px);font-weight:800;color:#fff9;letter-spacing:.1em}
+.song-progress{appearance:none;position:absolute;bottom:0;left:0;width:100%;height:4px;background:#fff2;border:none;accent-color:#fff}
+.song-progress::-webkit-progress-bar{background:transparent}
+.song-progress::-webkit-progress-value{background:#fff;transition:width .2s linear}
+.pause-overlay{z-index:4;background:linear-gradient(100deg,#14121dec,#241b2ddc);backdrop-filter:blur(9px)}
+.pause-overlay h2{font-size:clamp(32px,6vh,64px);letter-spacing:-.05em;margin:0 0 12px}
+@media(max-width:480px){[data-scene=playing] .play-heading .button-row button{width:28px}.gameplay-hud .hud-accuracy strong{font-size:16px}}
+
+/* SongSelect carousel panels */
+[data-scene=select]{background:linear-gradient(90deg,#151c29a8 25%,#151925ed 86%)}
+[data-scene=select] .wedge-title{background:linear-gradient(0deg,#0d101be8 2%,#0f172035 95%),var(--cover) center/cover;box-shadow:0 6px 22px #0005;border-radius:5px 28px 5px 5px;min-height:clamp(150px,29vh,340px);justify-content:flex-end}
+.wedge-title .track-title{text-shadow:0 2px 8px #0009}
+.carousel .song-card{margin:5px 0 5px 28px;border:0;border-radius:15px 0 0 15px;box-shadow:0 3px 5px #0002;background:#242733ed;overflow:hidden}
+.carousel .song-card.current{border:0;box-shadow:inset 4px 0 0 #ffcd65,0 3px 10px #0003;background:linear-gradient(115deg,#36343fef,#1d2029f7)}
+.carousel .song-card .song-art{border-radius:13px;align-self:flex-start;flex:0 0 66px;height:58px;color:white;text-shadow:0 2px 5px black}
+.song-card .song-start{font-size:1.1em}
+.carousel .song-card.current .song-start{color:#ffde88}
+.difficulty-list{display:grid;grid-template-columns:1fr;gap:3px}
+.difficulty-list .difficulty-actions{border-radius:10px 0 0 10px;background:#10131cc9;gap:0;transition:transform .22s}
+.difficulty-list .difficulty-actions:hover{transform:translateX(-6px);background:#423951}
+.difficulty-actions button:first-child{flex:1;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px;border:0;border-radius:8px;background:none;padding:9px 12px;font-weight:650}
+.difficulty-actions button:first-child span{display:flex;align-items:center;gap:8px}
+.difficulty-actions button small{margin:0;opacity:.9}
+.difficulty-actions .preview-button{border-radius:0;background:transparent;font-size:16px}
+.mode-glyph{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-block;background:radial-gradient(circle,currentColor 38%,transparent 45%);flex:none}
+[data-mode="1"] .mode-glyph{background:none;outline:1px solid currentColor;outline-offset:-5px}
+[data-mode="2"] .mode-glyph{background:radial-gradient(circle at 50% 30%,currentColor 19%,transparent 22%);border-bottom-width:4px}
+[data-mode="3"] .mode-glyph{background:linear-gradient(90deg,transparent 18%,currentColor 18% 32%,transparent 32% 44%,currentColor 44% 56%,transparent 56% 68%,currentColor 68% 82%,transparent 82%)}
+.selection-footer .footer-start img{width:calc(1.32 * var(--bar));margin-bottom:calc(.28 * var(--bar));filter:drop-shadow(0 2px 6px #0006)}
+/* ResultsScreen, expanded ScorePanel */
+.app-shell[data-scene=result]{background:linear-gradient(110deg,#15131bd6,#24212cca),var(--cover) center/cover fixed;min-height:100dvh}
+[data-scene=result] .gameplay-result{background:linear-gradient(170deg,#454550,#292833 75%);max-width:440px;margin:3vh auto 0;animation:panel-enter .48s cubic-bezier(.17,1,.32,1) both}
+@keyframes panel-enter{from{opacity:0;transform:translateY(26px) scale(.955)}}
+.gameplay-result .finish-head{background:linear-gradient(0deg,#181922e8,#16171fa6),var(--cover) center/cover;padding:16px}
+.finish-head .eyebrow{margin:0;font-size:10px;color:#ffb6d9}
+.finish-head h1{margin:5px 0;font-size:25px}
+.gameplay-result .result-grid>div:first-child{border-bottom:1px solid #fff2;padding-bottom:9px}
+.gameplay-result .result-grid small{color:#bbb9c7;font-weight:700}
+.gameplay-result .result-grid strong{letter-spacing:-.045em}
+.rank-stamp[data-rank=D]{--grade:#ff667f}
+.rank-stamp[data-rank=C]{--grade:#ba89ff}
+.rank-stamp[data-rank=B]{--grade:#71baff}
+.rank-stamp[data-rank=A]{--grade:#aaff77}
+.rank-stamp[data-rank^=S]{--grade:#ffdc75}
+.rank-stamp[data-rank^=X]{--grade:#fefefe}
+.rank-stamp strong{color:var(--grade);animation:reveal-rank .8s .15s cubic-bezier(.17,1.45,.3,1) both}
+.rank-stamp:before{background:linear-gradient(#fff,var(--grade))}
+@keyframes reveal-rank{from{opacity:0;transform:scale(.3) rotate(-20deg)}}
+.gameplay-result .judgement-list div{background:#17171f80;border-radius:6px}
+.gameplay-result .button-row button.primary{background:#db408a}
+@media(min-width:800px) and (max-height:820px){
+ [data-scene=result] .gameplay-result{display:grid;grid-template-columns:35% 65%;align-items:center;max-width:730px;margin-top:3vh}
+ .gameplay-result .finish-head,.gameplay-result .judgement-list,.gameplay-result .button-row,.gameplay-result>p{grid-column:1/-1}
+ .gameplay-result .rank-stamp{grid-row:2/4;width:min(27vh,190px)}
+ .gameplay-result .score-comparison{grid-column:2}
+ .gameplay-result .finish-head{padding:10px}
+ .gameplay-result>p{margin:2px 0 12px}
+}
+@media(max-width:760px){
+ .carousel .song-card{margin-left:5px}
+ .carousel .song-card .song-art{flex-basis:42px;height:42px}
+ .difficulty-actions button:first-child{padding:7px 8px}
+ .selection-footer .footer-start img{width:var(--bar);margin:0}
+}
+@media(prefers-reduced-motion:reduce){.rank-stamp strong,[data-scene=result] .gameplay-result{animation:none}}

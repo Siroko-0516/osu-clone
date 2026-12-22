@@ -81,7 +81,6 @@ namespace osu.Web
             public void OnReleased(KeyBindingReleaseEvent<T> e) => game.ActionReleaseCount++;
         }
         public long ProcessedInputEvents { get; private set; }
-        private readonly Box cursor = new Box { Size = new osuTK.Vector2(16), Colour = Color4.Cyan, Depth = -1 };
         public Track? AudioTestTrack { get; private set; }
         public Sample? AudioTestSample { get; private set; }
         public int SamplePlayCount { get; private set; }
@@ -259,21 +258,18 @@ namespace osu.Web
 
         protected override bool OnMouseMove(MouseMoveEvent e)
         {
-            cursor.Position = e.MousePosition;
             ProcessedInputEvents++;
             return base.OnMouseMove(e);
         }
 
         protected override bool OnMouseDown(MouseDownEvent e)
         {
-            cursor.Colour = Color4.White;
             ProcessedInputEvents++;
             return true;
         }
 
         protected override void OnMouseUp(MouseUpEvent e)
         {
-            cursor.Colour = Color4.Cyan;
             ProcessedInputEvents++;
             base.OnMouseUp(e);
         }
@@ -308,6 +304,11 @@ namespace osu.Web
             // Exercise the real osu! resource and texture pipeline here. This is the
             // original embedded logo asset, not a web-side copy or replacement image.
             Resources.AddStore(new DllResourceStore(OsuResources.ResourceAssembly));
+            // OsuGameBase.InitialiseFonts: the Argon circle and judgement drawables
+            // request Torus explicitly. Register only the faces used during play.
+            AddFont(Resources, @"Fonts/Torus/Torus-Regular");
+            AddFont(Resources, @"Fonts/Torus/Torus-SemiBold");
+            AddFont(Resources, @"Fonts/Torus/Torus-Bold");
             skinSource.AttachResources(Resources, Host, Audio);
 
             idleLayer.Child = new Sprite
@@ -327,7 +328,6 @@ namespace osu.Web
                     Colour = new Color4(18, 12, 24, 255),
                 },
                 idleLayer,
-                cursor,
                 inputLayer,
             };
             SetRuleset("osu");

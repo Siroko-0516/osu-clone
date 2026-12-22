@@ -140,3 +140,20 @@ export function disposeAudio() {
     context = undefined;
 }
 
+
+// Tap the active preview without changing the playback graph or volume.
+export function previewSpectrum(bins) {
+    for (const entry of tracks.values()) {
+        if (entry.audio.paused || entry.audio.ended) continue;
+        if (!entry.spectrum) {
+            entry.spectrum = getContext().createAnalyser();
+            entry.spectrum.fftSize = 512;
+            entry.spectrum.smoothingTimeConstant = 0.4;
+            entry.pan.connect(entry.spectrum);
+        }
+        entry.spectrum.getByteFrequencyData(bins);
+        return true;
+    }
+    bins.fill(0);
+    return false;
+}

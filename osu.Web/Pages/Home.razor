@@ -16,7 +16,7 @@
 
 <PageTitle>Rhythm Deck · Unofficial web port</PageTitle>
 
-<main class="app-shell" data-scene="@(gameplayResult is not null ? "result" : showPlayfield ? "playing" : showSettings ? "settings" : showHome && !Diagnostics ? "home" : "select")" data-chart="@highlight?.BeatmapPath">
+<main class="app-shell" data-scene="@(gameplayResult is not null ? "result" : showPlayfield ? "playing" : showSettings ? "settings" : showHome && !Diagnostics ? "home" : "select")" data-chart="@highlight?.BeatmapPath" data-mode="@selectedMode">
     <header class="app-header">
         <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><img src="media/disc.png" alt="" /><span>Rhythm Deck</span><small>UNOFFICIAL</small></button>
         <nav class="header-actions" aria-label="Main navigation">
@@ -42,7 +42,7 @@
                 }
             </div>
             <div class="ticker">
-                <button class="quick-start" style="margin-right:auto;background:#ba3875;color:white;font-weight:700;flex:none" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ 바로 플레이</button>
+                <button class="quick-start" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ 바로 플레이</button>
                 @if (highlight is { } song)
                 {
                     <button class="ticker-play" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(song)">♫ &nbsp; @ScoreTitle(song.Id)</button>
@@ -50,6 +50,7 @@
                 }
                 else { <span>♫ &nbsp; LOCAL PLAY</span> }<span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
             <button class="menu-disc" aria-label="메뉴 열기 또는 닫기" aria-expanded="@menuExpanded" autofocus disabled="@Busy" @onclick="ToggleMenu">
+                <canvas class="spectrum" aria-hidden="true" width="720" height="720"></canvas>
                 <img alt="" src="media/disc.png" draggable="false" />
             </button>
             @if (menuExpanded)
@@ -124,11 +125,12 @@
     }
 
     <section class="play-section" hidden="@(gameplayResult is not null || (!showPlayfield && !Diagnostics))">
-        <div class="play-heading"><div><p class="eyebrow">@BindingEditorTitle</p><h2>@(selectedBeatmap?.Metadata.Title ?? "Renderer diagnostics")</h2><span class="muted">@selectedDifficulty?.DifficultyName</span></div>
-            <div class="button-row"><button @onclick="TogglePause" disabled="@(game?.GameplaySession is null || gameplayResult is not null)">@(gameplayPaused ? "Resume" : "Pause") · Esc</button><button @onclick="Fullscreen" aria-label="Fullscreen">전체 화면</button><button @onclick="ReturnToLibrary" disabled="@Busy">나가기</button></div>
+        <div class="play-heading" aria-label="플레이 제어"><div><p class="eyebrow">@BindingEditorTitle</p><h2>@(selectedBeatmap?.Metadata.Title ?? "Renderer diagnostics")</h2><span class="muted">@selectedDifficulty?.DifficultyName</span></div>
+            <div class="button-row"><button @onclick="TogglePause" disabled="@(game?.GameplaySession is null || gameplayResult is not null)"><span aria-label="일시정지">@(gameplayPaused ? "▶" : "Ⅱ")</span></button><button @onclick="Fullscreen" title="전체 화면" aria-label="Fullscreen">⛶</button><button @onclick="ReturnToLibrary" disabled="@Busy" aria-label="나가기" title="나가기">×</button></div>
         </div>
         <section class="canvas-panel">
             <canvas @ref="canvas" tabindex="0" aria-label="osu browser game canvas"></canvas>
+            <div class="argon-cursor" aria-hidden="true"></div>
             <osu.Web.Components.GameplayHud Session="@(game?.GameplaySession)" />
             @if (selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal) && gameplayResult is null)
             {
@@ -170,12 +172,12 @@
             <div class="finish-head">
 
                 <div>
-                    <p class="eyebrow">RESULTS &nbsp; / &nbsp; @BindingEditorTitle</p>
+                    <p class="eyebrow">@RulesetLabel(highlight?.RulesetId ?? 0) &nbsp; / &nbsp; RESULTS</p>
                     <h1>@selectedBeatmap?.Metadata.Title</h1>
                     <span>@selectedBeatmap?.Metadata.Artist · @gameplayResult.Difficulty</span>
                 </div>
             </div>
-            <div class="rank-stamp" aria-label="Rank" style="@GaugeStyle(gameplayResult)">
+            <div data-rank="@gameplayResult.Rank" class="rank-stamp" aria-label="Rank" style="@GaugeStyle(gameplayResult)">
                 <strong>@(gameplayResult.Rank is "X" or "XH" ? "SS" : gameplayResult.Rank)</strong>
             </div>
             <div class="result-grid"><div><small>SCORE</small><strong>@gameplayResult.Score.ToString("N0")</strong></div><div><small>ACCURACY</small><strong>@gameplayResult.Accuracy.ToString("P2")</strong></div><div><small>MAX COMBO</small><strong>@(gameplayResult.Combo)×</strong></div></div>
@@ -256,7 +258,7 @@
             }
             else if (beatmapCatalog.Sets.Count == 0)
             {
-                <div class="empty-state"><span class="empty-disc">♪</span><h2>첫 곡을 가져오세요</h2><p>위에서 .osz 파일을 선택하세요. 곡과 기록은 이 브라우저에 저장됩니다.</p><span class="mode-tags">osu!standard · mania · taiko · catch</span></div>
+                <div class="empty-state"><span class="empty-disc">♪</span><h2>첫 곡을 가져오세요</h2><p>위에서 .osz 파일을 선택하세요. 곡과 기록은 이 브라우저에 저장됩니다.</p><button class="primary" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ Bloom 바로 플레이</button></div>
             }
             else
             {
@@ -266,12 +268,12 @@
                         <div class="difficulty-list">
                             @foreach (var difficulty in Choices(set.Id))
                             {
-                                <div class="difficulty-actions @(highlight?.Id == difficulty.Id ? "chosen" : "")" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span>▶ &nbsp;@difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
+                                <div data-mode="@difficulty.RulesetId" class="difficulty-actions @(highlight?.Id == difficulty.Id ? "chosen" : "")" @key="difficulty.Id"><button disabled="@(Busy || game is null || gameFailed)" @onclick="() => SelectDifficulty(difficulty)"><span><i class="mode-glyph" aria-hidden="true"></i> @difficulty.DifficultyName</span><small>@RulesetLabel(difficulty.RulesetId)</small></button><button class="preview-button" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(difficulty)" aria-label="@($"Preview {difficulty.DifficultyName}")">♪</button></div>
                             }
                         </div></div></article>
                 }
                 @if (!VisibleSets.Any()) { <div class="empty-state"><h2>검색 결과가 없어요</h2><p>다른 곡명이나 아티스트를 검색해 보세요.</p></div> }
-                <div class="pagination"><button disabled="@(songPage == 0)" @onclick="() => songPage--">이전</button><span>Page @(songPage + 1)</span><button disabled="@(!HasMoreSongs)" @onclick="() => songPage++">다음</button></div>
+                @if (songPage > 0 || HasMoreSongs) { <div class="pagination"><button disabled="@(songPage == 0)" @onclick="() => songPage--">이전</button><span>Page @(songPage + 1)</span><button disabled="@(!HasMoreSongs)" @onclick="() => songPage++">다음</button></div> }
             }
             </div>
             @if (songPreview is not null && game?.GameplaySession is null)
