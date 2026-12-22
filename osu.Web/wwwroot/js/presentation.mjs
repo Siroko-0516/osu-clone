@@ -230,19 +230,20 @@ function leaveTrail(panel, x, y) {
   const trail = panel.querySelector('.argon-trail');
   if (!trail) return;
   const now = performance.now();
+  if (now-lastTick < 8) return;
   const length = Math.hypot(x-lastX,y-lastY);
-  if (now-lastTick < 80 && length > 2) {
-    const count = Math.min(8,Math.ceil(length / 6));
+  if (now-lastTick < 80 && length > 3) {
+    const count = Math.min(3,Math.ceil(length / 10));
     for (let i=1; i<=count; ++i) {
       let node = trail.children[nextTrail];
       if (!node) {
         node = document.createElement('i');
         trail.appendChild(node);
       }
-      nextTrail = (nextTrail+1)%36;
+      nextTrail = (nextTrail+1)%12;
       node.style.transform = 'translate('+(lastX+(x-lastX)*i/count)+'px,'+(lastY+(y-lastY)*i/count)+'px)';
-      for (const animation of node.getAnimations()) animation.cancel();
-      node.animate([{opacity:.8},{opacity:0}],{duration:105,easing:'ease-out'});
+      if (!node.fade) node.fade = node.animate([{opacity:.38},{opacity:0}],{duration:74,easing:'ease-out'});
+      else { node.fade.currentTime=0; node.fade.play(); }
     }
   }
   lastX=x; lastY=y; lastTick=now;

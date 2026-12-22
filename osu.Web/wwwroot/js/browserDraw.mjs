@@ -11,7 +11,7 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 v_position; in vec4 v_colour; in vec2 v_uv;
 uniform sampler2D u_texture; uniform sampler2D u_distance;
-uniform int u_mode; uniform float u_length; uniform vec2 u_viewport;
+uniform int u_mode; uniform vec2 u_viewport;
 uniform vec4 u_gradient; uniform vec3 u_mask_x; uniform vec3 u_mask_y;
 uniform vec4 u_rect; uniform vec4 u_border; uniform vec4 u_shape;
 uniform vec4 u_extra; uniform float u_mask;
@@ -22,7 +22,7 @@ float rounded(vec2 p,vec2 halfSize,float radius,float exponent){
  return pow(pow(outer.x,exponent)+pow(outer.y,exponent),1./exponent)+min(max(q.x,q.y),0.)-radius;
 }
 void main(){
- if(u_mode==1){float d=1.-length(vec2(v_uv.x-clamp(v_uv.x,0.,u_length),v_uv.y));colour=vec4(max(d,0.));return;}
+ if(u_mode==1){float d=1.-length(vec2(v_uv.x-clamp(v_uv.x,0.,v_colour.r),v_uv.y));colour=vec4(max(d,0.));return;}
  vec4 sampleColour;
  if(u_mode==2){float d=texture(u_distance,gl_FragCoord.xy/u_viewport).r;if(d<=0.)discard;sampleColour=texture(u_texture,u_gradient.xy+vec2(d,.5)*u_gradient.zw);}
  else sampleColour=texture(u_texture,v_uv);
@@ -60,12 +60,12 @@ function program(gl) {
 export function createFrameworkDraw(gl, textures, fallback) {
     const p=program(gl), buffer=gl.createBuffer();
     const attrs=['a_position','a_colour','a_uv'].map(n=>gl.getAttribLocation(p,n));
-    const u=Object.fromEntries(['viewport','texture','distance','mode','length','gradient','mask_x','mask_y','rect','border','shape','extra','mask'].map(n=>[n,gl.getUniformLocation(p,'u_'+n)]));
+    const u=Object.fromEntries(['viewport','texture','distance','mode','gradient','mask_x','mask_y','rect','border','shape','extra','mask'].map(n=>[n,gl.getUniformLocation(p,'u_'+n)]));
     const blend=[gl.ONE,gl.CONSTANT_ALPHA,gl.CONSTANT_COLOR,gl.DST_ALPHA,gl.DST_COLOR,gl.ONE,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_COLOR,gl.ONE_MINUS_DST_ALPHA,gl.ONE_MINUS_DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ONE_MINUS_SRC_COLOR,gl.SRC_ALPHA,gl.SRC_ALPHA_SATURATE,gl.SRC_COLOR,gl.ZERO];
     const equations=[gl.FUNC_ADD,gl.FUNC_ADD,gl.MIN,gl.MAX,gl.FUNC_SUBTRACT,gl.FUNC_REVERSE_SUBTRACT];
     let vertices=new Float32Array(0), capacity=0, distanceTexture=null, framebuffer=null, targetWidth=0,targetHeight=0;
     let previousFrame=null;
-    let compositeBuffer=null;
+    let compositeBuffer=null, compositeWidth=0, compositeHeight=0;
     const compositeVertices=new Float32Array(6);
     function ensureTarget(w,h){
         if(targetWidth===w&&targetHeight===h)return;
@@ -73,7 +73,7 @@ export function createFrameworkDraw(gl, textures, fallback) {
         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,distanceTexture);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,w,h,0,gl.RED,gl.UNSIGNED_BYTE,null);
         gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,distanceTexture,0);
         if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Browser path framebuffer is incomplete');
         targetWidth=w;targetHeight=h;
@@ -98,7 +98,19 @@ export function createFrameworkDraw(gl, textures, fallback) {
                 const next=Math.max(4096,2**Math.ceil(Math.log2(Math.max(1,required))));
                 if(vertices.length<required||vertices.length>next*4)vertices=new Float32Array(next);
                 let target=0;
-                for(let i=0;i<count;i++)for(const v of ORDER)for(let c=0;c<8;c++)vertices[target++]=data[8+i*STRIDE+v*9+c];
+                // The distance pass ignores colour. Store segment length in
+                // its red lane so one draw handles every segment in a path.
+                // Composite colour still comes from the unmodified packet.
+                for(let i=0;i<count;i++){
+                    const base=8+i*STRIDE, path=data[base+57]!==0;
+                    for(let k=0;k<6;k++){
+                        const src=base+ORDER[k]*9;
+                        vertices[target++]=data[src];
+                        vertices[target++]=data[src+1];
+                        vertices[target++]=path?data[base+58]:data[src+2];
+                        for(let c=3;c<8;c++)vertices[target++]=data[src+c];
+                    }
+                }
                 if(capacity!==vertices.byteLength){capacity=vertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,capacity,gl.DYNAMIC_DRAW);}
                 if(required)gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,required);
                 previousFrame=data;
@@ -138,7 +150,7 @@ export function createFrameworkDraw(gl, textures, fallback) {
                 gl.enable(gl.SCISSOR_TEST);gl.scissor(left,h-bottom,Math.max(0,right-left),Math.max(0,bottom-top));
                 gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
                 gl.blendFunc(gl.ONE,gl.ONE);gl.blendEquation(gl.MAX);gl.uniform1i(u.mode,1);
-                for(let j=i;j<end;j++){gl.uniform1f(u.length,data[8+j*STRIDE+58]);gl.drawArrays(gl.TRIANGLES,j*6,6);}
+                gl.drawArrays(gl.TRIANGLES,i*6,(end-i)*6);
                 gl.bindFramebuffer(gl.FRAMEBUFFER,null);state(data,o,w,h);
                 left=Math.max(left,data[o+36]);top=Math.max(top,data[o+37]);
                 right=Math.min(right,data[o+36]+data[o+38]);bottom=Math.min(bottom,data[o+37]+data[o+39]);
@@ -158,12 +170,18 @@ export function createFrameworkDraw(gl, textures, fallback) {
             gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.SCISSOR_TEST);gl.blendEquation(gl.FUNC_ADD);
         },
         dispose(){gl.deleteBuffer(buffer);gl.deleteBuffer(compositeBuffer);gl.deleteProgram(p);if(framebuffer)gl.deleteFramebuffer(framebuffer);if(distanceTexture)gl.deleteTexture(distanceTexture);vertices=new Float32Array(0);},
-        memory(){return {vertexBytes:vertices.byteLength,gpuVertexBytes:capacity,pathBytes:targetWidth*targetHeight*4};}
+        memory(){return {vertexBytes:vertices.byteLength,gpuVertexBytes:capacity,pathBytes:targetWidth*targetHeight};}
     };
     function composite(w,h,attribute){
         if(!compositeBuffer)compositeBuffer=gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER,compositeBuffer);
-        compositeVertices.set([0,0,2*w,0,0,2*h]);
-        gl.bufferData(gl.ARRAY_BUFFER,compositeVertices,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(attribute);gl.vertexAttribPointer(attribute,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,3);
+        if(w!==compositeWidth || h!==compositeHeight){
+            compositeVertices[2]=2*w;
+            compositeVertices[5]=2*h;
+            gl.bufferData(gl.ARRAY_BUFFER,compositeVertices,gl.STATIC_DRAW);
+            compositeWidth=w;compositeHeight=h;
+        }
+        gl.enableVertexAttribArray(attribute);gl.vertexAttribPointer(attribute,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,3);
     }
 }
+

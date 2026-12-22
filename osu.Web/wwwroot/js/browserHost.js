@@ -25,6 +25,8 @@ let ruleset = "osu";
 let frameworkFrame;
 let frameworkFrameLength = 0;
 let frameworkFramePrepared = false;
+let needsPresent = true;
+let emptyPending = false;
 let frameworkVertices = new Float32Array(0);
 const frameworkDrawStarts = [];
 const frameworkDrawCounts = [];
@@ -257,7 +259,7 @@ export async function startBrowserHost(target, dotnetReference) {
     const generation = hostGeneration;
     canvas = target;
     dotnet = dotnetReference;
-    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", desynchronized: true });
+    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", desynchronized: false });
 
     if (!gl) {
         await dotnet.invokeMethodAsync("ReportRenderer", "WebGL2 unavailable");
@@ -304,8 +306,13 @@ export async function startBrowserHost(target, dotnetReference) {
             window.devicePixelRatio || 1,
             densityLimit,
             Math.sqrt(pixelBudget / cssPixels)));
-        canvas.width = Math.max(1, Math.round(rect.width * canvasScale));
-        canvas.height = Math.max(1, Math.round(rect.height * canvasScale));
+        // Assigning even the same dimensions discards the drawing buffer.
+        const width = Math.max(1, Math.round(rect.width * canvasScale));
+        const height = Math.max(1, Math.round(rect.height * canvasScale));
+        if (canvas.width === width && canvas.height === height) return;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        needsPresent = true;
         gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
@@ -478,7 +485,9 @@ export async function startBrowserHost(target, dotnetReference) {
                 if (status === gl.WAIT_FAILED) throw new Error('GPU frame synchronization failed');
             }
         }
-        if (canDraw) {
+        // Keep the composited image when the managed side has not sent
+        // another packet. Input and the simulation below still tick every rAF.
+        if (canDraw && (needsPresent || frameworkFrameLength < 8)) {
         // The first framework frames may contain only the clear colour and viewport
         // while the scene graph is still loading. Keep the diagnostic surface visible
         // until drawable geometry is actually available instead of showing a black box.
@@ -503,6 +512,7 @@ export async function startBrowserHost(target, dotnetReference) {
         gpuFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         if (!gpuFence) throw new Error('Could not synchronize the GPU frame');
         gl.flush();
+        needsPresent = false;
         }
 
         drawFailures = 0;
@@ -555,6 +565,8 @@ export function stopBrowserHost() {
     lastPointerReport = 0;
     canvas = undefined;
     resizeCanvas = undefined;
+    emptyPending = false;
+    needsPresent = true;
     gameplayActive = false;
     dotnet = undefined;
     gl = undefined;
@@ -590,7 +602,7 @@ export function setRuleset(mode, keyboardCodes = []) {
 }
 
 export function applyFrameworkFrame(state, numbers) {
-    labels = numbers;
+
     // Never retain a view into the managed WebAssembly heap. Keeping that view as
     // the current frame pins/references a new .NET byte[] every transfer and
     // eventually exhausts memory on mobile browsers.
@@ -601,6 +613,15 @@ export function applyFrameworkFrame(state, numbers) {
         throw new Error("Invalid framework frame header");
     const stride = source[5] === 1 ? 76 : 36;
     const liveLength = 8 + Math.floor(Math.min(source.length - 8, source[4]) / stride) * stride;
+    // Debounce a single clear-only packet between gameplay frames.
+    // A second empty packet is a real break and must clear the old scene.
+    if (gameplayActive && liveLength === 8 && frameworkFrameLength > 8 && !emptyPending) {
+        emptyPending = true;
+        return;
+    }
+    emptyPending = false;
+    needsPresent = true;
+    labels = numbers;
     const capacity = capacityFor(liveLength, frameworkFrame?.length ?? 0, 4096);
     if (!frameworkFrame || frameworkFrame.length !== capacity)
         frameworkFrame = new Float32Array(capacity);
@@ -611,6 +632,7 @@ export function applyFrameworkFrame(state, numbers) {
 
 export function applyTextureUploads(uploads) {
     if (!gl) return;
+    if (uploads.length) needsPresent = true;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     // BrowserRenderer reports top-left UVs. Typed-array uploads keep row zero at
     // texture coordinate zero, so atlas regions must retain their original Y.
@@ -660,6 +682,7 @@ export function rendererMemory() {
 }
 
 export function setGameplayActive(active) {
+    emptyPending = false;
     gameplayActive = !!active;
     inputBridge?.setActive(gameplayActive);
     releaseAllKeys("play state changed");
@@ -785,17 +808,17 @@ function drawNumbers(width, height) {
 const judgementText = ['', 'GREAT', 'OK', 'MEH', 'MISS'];
 const judgementColour = ['', '#83eaff', '#a2ff86', '#ffe58b', '#ff6688'];
 function drawJudgement(ctx, x, y, diameter, kind, elapsed) {
-    if (!kind || elapsed < 0 || elapsed >= 800) return;
-    const t = elapsed / 800;
+    if (!kind || elapsed < 0 || elapsed >= 420) return;
+    const t = elapsed / 420;
     const miss = kind === 4;
     const eased = 1 - (1-t)**5;
     ctx.save();
-    ctx.translate(x, y + diameter * (miss ? t**5 * 100/128 : -.6 - .4*eased));
+    ctx.translate(x, y + diameter * (miss ? t**5 * .32 : -.42 - .12*eased));
     if (miss) ctx.rotate(40 * Math.PI/180 * t**5);
-    const scale = miss ? 1.6 - .6*Math.min(1,elapsed/100)**2 : 1 + .4*eased;
+    const scale = miss ? 1.08 - .08*eased : 1;
     ctx.globalAlpha = 1-eased;
     ctx.fillStyle = judgementColour[kind];
-    ctx.font = '600 ' + Math.max(10,diameter * scale * 20/128) + 'px system-ui';
+    ctx.font = '600 ' + Math.min(19, Math.max(10,diameter * scale * 16/128)) + 'px system-ui';
     ctx.fillText(judgementText[kind],0,0);
     ctx.restore();
 }

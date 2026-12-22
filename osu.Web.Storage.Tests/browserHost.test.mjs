@@ -144,6 +144,23 @@ test('frame buffers plateau, empty frames discard stale geometry, and shutdown r
         assert.equal(calls.filter(c => c[0] === 'drawArrays').at(-1)[3], 6000);
         assert.ok(calls.some(c => c[0] === 'enable' && c[1] === 'BLEND'));
         assert.ok(calls.some(c => c[0] === 'blendFuncSeparate' && c[1] === 'SRC_ALPHA' && c[2] === 'ONE_MINUS_SRC_ALPHA'));
+        // Identical size notifications and idle ticks must not blank the
+        // surface. A real break still clears it after two empty updates.
+        const clears = () => calls.filter(c => c[0] === 'clear').length;
+        const before = clears();
+        host.setGameplayActive(true);
+        window.dispatchEvent(new Event('resize'));
+        render(1);
+        assert.equal(clears(), before);
+        host.applyFrameworkFrame(packet(0));
+        render(2);
+        assert.equal(clears(), before);
+        host.applyFrameworkFrame(packet(0));
+        render(3);
+        assert.equal(clears(), before + 1);
+        host.setGameplayActive(false);
+        host.applyFrameworkFrame(packet(1000));
+        render(4);
         const peak = host.rendererMemory();
         const uploads = calls.filter(c => c[0] === 'bufferData').length;
         for (let i = 0; i < 100; i++) {

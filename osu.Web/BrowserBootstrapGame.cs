@@ -63,6 +63,8 @@ namespace osu.Web
             dependencies.CacheAs<ISkinSource>(skinSource);
             dependencies.CacheAs<IRulesetConfigCache>(rulesetConfigCache = new BrowserRulesetConfigCache(persistence.RulesetSettings));
             var config = new OsuConfigManager(Host.Storage);
+            // Keep Argon's short hit response without the large additive glow.
+            config.SetValue(OsuSetting.HitLighting, false);
             dependencies.Cache(config);
             dependencies.CacheAs<IGameplaySettings>(config);
             dependencies.Cache(new OsuColour());
