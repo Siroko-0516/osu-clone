@@ -7,6 +7,7 @@
 @using osu.Game.Rulesets.Catch
 @using osu.Framework.Platform
 @using osu.Game.Rulesets.Osu.Configuration
+@using osu.Game.Rulesets.Osu.Objects.Drawables
 @using osu.Web.Storage
 @using Microsoft.AspNetCore.Components.Forms
 @implements IAsyncDisposable
@@ -130,6 +131,7 @@
         </div>
         <section class="canvas-panel">
             <canvas @ref="canvas" tabindex="0" aria-label="osu browser game canvas"></canvas>
+            <canvas class="circle-numbers" aria-hidden="true"></canvas>
             <div class="argon-cursor" aria-hidden="true"></div>
             <osu.Web.Components.GameplayHud Session="@(game?.GameplaySession)" />
             @if (selectionStatus.StartsWith("Gameplay failed:", StringComparison.Ordinal) && gameplayResult is null)
@@ -853,6 +855,7 @@ THE SOFTWARE.
             }
 
             await module.InvokeVoidAsync("setGameplayActive", Diagnostics);
+            await InitialiseNumbers(module);
             gameStatus = "initialising BrowserGameHost";
             StateHasChanged();
             gameHost = new WebGameHost("osu-web");
@@ -1119,6 +1122,72 @@ THE SOFTWARE.
         return InvokeAsync(StateHasChanged);
     }
 
+    private static async Task InitialiseNumbers(IJSObjectReference host)
+    {
+        // The framework renderer may not emit atlas-backed SpriteText on WASM.
+        // Read the existing Argon typeface once, never a second font download.
+        try
+        {
+            var assembly = osu.Game.Resources.OsuResources.ResourceAssembly;
+            byte[] read(string suffix)
+            {
+                using var stream = assembly.GetManifestResourceStream("osu.Game.Resources.Fonts.Torus.Torus-Bold" + suffix);
+                if (stream is null) return Array.Empty<byte>();
+                byte[] bytes = new byte[checked((int)stream.Length)];
+                stream.ReadExactly(bytes);
+                return bytes;
+            }
+
+            await host.InvokeVoidAsync("loadCircleFont", read(".bin"), read("_0.png"));
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("Using system numerals: " + error.Message);
+        }
+    }
+
+    private readonly List<float> circleLabels = new(100);
+
+    private List<float>? CollectNumbers()
+    {
+        if (selectedMode != "osu" || game?.GameplaySession is not { IsReady: true } session)
+            return null;
+
+        circleLabels.Clear();
+        foreach (var item in session.DrawableRuleset.Playfield.AllHitObjects)
+        {
+            if (!item.IsAlive || !item.IsPresent) continue;
+            var circle = item is DrawableSlider slider ? slider.HeadCircle : item as DrawableHitCircle;
+            if (circle is null || !circle.IsLoaded || !circle.IsPresent) continue;
+
+            // HitArea includes stacking, playfield transforms and the CS scale.
+            var quad = circle.HitArea.ScreenSpaceDrawQuad;
+            if (quad.Width <= 0) continue;
+            circleLabels.Add(quad.Centre.X);
+            circleLabels.Add(quad.Centre.Y);
+            circleLabels.Add(quad.Width);
+            if (circle.Judged)
+            {
+                circleLabels.Add(circle.Result?.Type switch
+                {
+                    osu.Game.Rulesets.Scoring.HitResult.Great => -1,
+                    osu.Game.Rulesets.Scoring.HitResult.Ok => -2,
+                    osu.Game.Rulesets.Scoring.HitResult.Meh => -3,
+                    osu.Game.Rulesets.Scoring.HitResult.Miss => -4,
+                    _ => 0
+                });
+                circleLabels.Add((float)(session.DrawableRuleset.FrameStableClock.CurrentTime - circle.HitStateUpdateTime));
+            }
+            else
+            {
+                circleLabels.Add(circle.IndexInCurrentComboBindable.Value + 1);
+                circleLabels.Add(circle.Alpha * circle.CirclePiece.Alpha);
+            }
+        }
+
+        return circleLabels;
+    }
+
     [JSInvokable]
     public async Task PumpGameFrame(long frame, BrowserInputEvent[] inputs, int width, int height)
     {
@@ -1176,7 +1245,7 @@ THE SOFTWARE.
                     {
                         byte[] state = gameHost.GetBrowserFrameState();
                         lastFrameFloatCount = Math.Max(0, (int)BitConverter.ToSingle(state, 4 * sizeof(float)));
-                        await module.InvokeVoidAsync("applyFrameworkFrame", state);
+                        await module.InvokeVoidAsync("applyFrameworkFrame", state, CollectNumbers());
                     }
                 }
                 gameFrameCount++;

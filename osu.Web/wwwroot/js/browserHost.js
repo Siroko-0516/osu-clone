@@ -439,6 +439,7 @@ export async function startBrowserHost(target, dotnetReference) {
             gl.clearColor(r, g, b, a);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
             drawFrameworkFrame(frameworkFrame);
+            drawNumbers(frameworkFrame[6] || canvas.width, frameworkFrame[7] || canvas.height);
         } else {
             gl.useProgram(program);
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -519,6 +520,8 @@ export function stopBrowserHost() {
     fallbackTexture = undefined;
     frameworkTextures.clear();
     frameworkFrame = undefined;
+    numberLayer = labels = undefined;
+    atlas?.close(); atlas = glyphs = undefined;
     frameworkFrameLength = 0;
     frameworkVertices = new Float32Array(0);
     frameworkDrawStarts.length = frameworkDrawCounts.length = frameworkDrawTextures.length = 0;
@@ -538,7 +541,8 @@ export function setRuleset(mode, keyboardCodes = []) {
     if (dotnet) dotnet.invokeMethodAsync("ReportInput", `ruleset ${mode}`, pointer.x, pointer.y);
 }
 
-export function applyFrameworkFrame(state) {
+export function applyFrameworkFrame(state, numbers) {
+    labels = numbers;
     // Never retain a view into the managed WebAssembly heap. Keeping that view as
     // the current frame pins/references a new .NET byte[] every transfer and
     // eventually exhausts memory on mobile browsers.
@@ -661,3 +665,89 @@ export async function playerDiagnostics(includeManaged = true) {
         managed:includeManaged && dotnet ? await dotnet.invokeMethodAsync('GetPlayerDiagnostics') : null};
 }
 
+
+// SpriteText fallback for the browser renderer. The original framework supplies
+// the centre, diameter, ordinal and alpha of every active circle and slider head.
+let labels, numberLayer, atlas, glyphs;
+export async function loadCircleFont(metrics, png) {
+    if (!metrics.length || !png.length) return;
+    const view = new DataView(metrics.buffer, metrics.byteOffset, metrics.byteLength);
+    const chars = new Map();
+    for (let at = 4; at + 5 <= view.byteLength;) {
+        const kind = view.getUint8(at);
+        const end = at + 5 + view.getUint32(at + 1, true);
+        if (end > view.byteLength) return;
+        if (kind === 4) {
+            // BMFont binary v3 character entries.
+            for (let i = at + 5; i + 20 <= end; i += 20) {
+                const id = view.getUint32(i, true);
+                if (id < 48 || id > 57 || view.getUint8(i + 18)) continue;
+                chars.set(String.fromCharCode(id), {
+                    x:view.getUint16(i+4,true), y:view.getUint16(i+6,true),
+                    w:view.getUint16(i+8,true), h:view.getUint16(i+10,true),
+                    left:view.getInt16(i+12,true), advance:view.getInt16(i+16,true)
+                });
+            }
+        }
+        at = end;
+    }
+    if (chars.size !== 10) return;
+    const bitmap = await createImageBitmap(new Blob([png], {type:'image/png'}));
+    atlas?.close();
+    atlas = bitmap;
+    glyphs = chars;
+}
+function drawNumbers(width, height) {
+    if (!numberLayer && !labels?.length) return;
+    numberLayer ??= canvas?.parentNode?.querySelector?.('.circle-numbers');
+    if (!numberLayer) return;
+    if (numberLayer.width !== width) numberLayer.width = width;
+    if (numberLayer.height !== height) numberLayer.height = height;
+    const ctx = numberLayer.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    if (!labels?.length) return;
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i + 4 < labels.length; i += 5) {
+        const x = labels[i], diameter = labels[i+2], y = labels[i+1] - diameter * 2/128;
+        if (labels[i+3] <= 0) {
+            drawJudgement(ctx, x, y, diameter, -labels[i+3], labels[i+4]);
+            continue;
+        }
+        const text = String(labels[i+3]), size = diameter * 52/128;
+        ctx.globalAlpha = Math.min(1, Math.max(0, labels[i+4]));
+        if (!atlas || !/^\d+$/.test(text)) {
+            ctx.font = 'bold ' + size + 'px system-ui';
+            ctx.fillText(text, x, y);
+            continue;
+        }
+        const scale = size / 100;
+        let left = x;
+        for (const digit of text) left -= glyphs.get(digit).advance * scale / 2;
+        for (const digit of text) {
+            const g = glyphs.get(digit);
+            ctx.drawImage(atlas, g.x,g.y,g.w,g.h, left+g.left*scale,y-g.h*scale/2,g.w*scale,g.h*scale);
+            left += g.advance * scale;
+        }
+    }
+}
+
+// ArgonJudgementPiece.PlayAnimation: use game time so pausing holds the animation.
+const judgementText = ['', 'GREAT', 'OK', 'MEH', 'MISS'];
+const judgementColour = ['', '#83eaff', '#a2ff86', '#ffe58b', '#ff6688'];
+function drawJudgement(ctx, x, y, diameter, kind, elapsed) {
+    if (!kind || elapsed < 0 || elapsed >= 800) return;
+    const t = elapsed / 800;
+    const miss = kind === 4;
+    const eased = 1 - (1-t)**5;
+    ctx.save();
+    ctx.translate(x, y + diameter * (miss ? t**5 * 100/128 : -.6 - .4*eased));
+    if (miss) ctx.rotate(40 * Math.PI/180 * t**5);
+    const scale = miss ? 1.6 - .6*Math.min(1,elapsed/100)**2 : 1 + .4*eased;
+    ctx.globalAlpha = 1-eased;
+    ctx.fillStyle = judgementColour[kind];
+    ctx.font = '600 ' + Math.max(10,diameter * scale * 20/128) + 'px system-ui';
+    ctx.fillText(judgementText[kind],0,0);
+    ctx.restore();
+}
