@@ -32,6 +32,7 @@ export async function checkRendererPixels(page) {
     assert.equal(result.corner[3],0);assert.equal(result.outside[3],0);
     assert.ok(result.overlap[3]>=125&&result.overlap[3]<=130,JSON.stringify(result));
     assert.equal(result.capOutside[3],0);assert.equal(result.error,0);
-    assert.equal(result.memory.pathBytes,128*128*4);
+    assert.equal(result.memory.pathBytes,128*128, "R8 distance target uses one byte per pixel");
     console.log('PASS actual WebGL rounded masks, capsule caps and overlap-safe path compositing');
 }
+
