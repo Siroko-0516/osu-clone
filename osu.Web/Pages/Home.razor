@@ -21,8 +21,8 @@
     <header class="app-header">
         <button class="brand session-brand" @onclick="OpenHome" disabled="@Busy" aria-label="Main menu"><img src="media/disc.png" alt="" /><span>Rhythm Deck</span><small>UNOFFICIAL</small></button>
         <nav class="header-actions" aria-label="Main navigation">
-            <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy" aria-label="Songs">곡 선택</button>
-            <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy" aria-label="Settings">설정</button>
+            <button class="@(!showSettings && !showHome && !showPlayfield ? "active" : "")" @onclick="OpenLibrary" disabled="@Busy" aria-label="Songs" title="곡 선택">♫</button>
+            <button class="@(showSettings ? "active" : "")" @onclick="ToggleSettings" disabled="@Busy" aria-label="Settings" title="설정">⚙</button>
             <button class="diag" @onclick="SwitchRuntime" aria-label="Diagnostics" title="진단">@(Diagnostics ? "Player" : "⋯")</button>
         </nav>
     </header>
@@ -35,7 +35,7 @@
     @if (showHome && !showSettings && !showPlayfield && !Diagnostics)
     {
         @* Browser adaptation of Screens/Menu/ButtonSystem and ButtonArea. *@
-        <section class="deck @(menuExpanded ? "expanded" : "")" aria-label="Start menu" lang="ko" @onkeydown="MenuShortcut">
+        <section class="deck @(menuExpanded ? "expanded" : "") @(soloMenu ? "solo" : "")" aria-label="Start menu" lang="ko" @onkeydown="MenuShortcut">
             <div class="tri-field" aria-hidden="true">
                 @for (int t = 0; t < 25; t++)
                 {
@@ -43,13 +43,13 @@
                 }
             </div>
             <div class="ticker">
-                <button class="quick-start" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ 바로 플레이</button>
+                <button class="quick-start" disabled="@(Busy || game is null || gameFailed)" @onclick="PlayStarter">▶ &nbsp; Bloom &nbsp;·&nbsp; 바로 플레이</button>
                 @if (highlight is { } song)
                 {
                     <button class="ticker-play" disabled="@(Busy || game is null || gameFailed)" @onclick="() => PreviewDifficulty(song)">♫ &nbsp; @ScoreTitle(song.Id)</button>
                     @if (songPreview is not null) { <button disabled="@Busy" @onclick="StopSongPreviewAsync">■ 정지</button> }
                 }
-                else { <span>♫ &nbsp; LOCAL PLAY</span> }<span>@(beatmapCatalog?.Sets.Count ?? 0)곡 · 기록 @savedScores.Count 개</span></div>
+                else { <span>♫ &nbsp; Rhythm Deck</span> }</div>
             <button class="menu-disc" aria-label="메뉴 열기 또는 닫기" aria-expanded="@menuExpanded" autofocus disabled="@Busy" @onclick="ToggleMenu">
                 <canvas class="spectrum" aria-hidden="true" width="720" height="720"></canvas>
                 <img alt="" src="media/disc.png" draggable="false" />
@@ -71,6 +71,7 @@
                     }
                 </div>
             }
+            <button class="change-art" disabled="@(module is null || Busy)" @onclick="NextArtwork" title="다음 배경" aria-label="다음 배경">❯</button>
             <p class="menu-hint" role="status">@(importingBeatmap ? beatmapImportStatus : menuExpanded ? "P  플레이  ·  B  곡 목록  ·  O  설정  ·  Esc  뒤로" : "가운데 버튼을 누르거나 P를 눌러 시작하세요")</p>
         </section>
         @if (savedScores.FirstOrDefault() is { } last && beatmapCatalog?.Beatmaps.FirstOrDefault(item => item.Id == last.BeatmapId) is { } recent)
@@ -82,7 +83,7 @@
         }
         else
         {
-            <p class="deck-help">.osz 파일을 가져오면 곡과 기록이 이 브라우저에 저장됩니다.</p>
+            <p class="deck-help">Rhythm Deck · Unofficial web port</p>
         }
     }
 
@@ -132,6 +133,7 @@
         <section class="canvas-panel">
             <canvas @ref="canvas" tabindex="0" aria-label="osu browser game canvas"></canvas>
             <canvas class="circle-numbers" aria-hidden="true"></canvas>
+            <div class="argon-trail" aria-hidden="true"></div>
             <div class="argon-cursor" aria-hidden="true"></div>
             <osu.Web.Components.GameplayHud Session="@(game?.GameplaySession)" />
             @if (showPlayfield && gameplayResult is null && !Busy)
@@ -226,7 +228,7 @@
         <section class="library-intro"><div><p class="eyebrow">SOLO</p><h1>곡 선택</h1></div>
             <label class="import-button">＋ .osz 가져오기<InputFile @ref="importPicker" OnChange="ImportBeatmap" accept=".osz,application/zip" disabled="@(Busy || game is null || gameFailed)" /></label>
         </section>
-        <div class="map-status"><p class="import-status" role="status">@beatmapImportStatus</p>
+        <div class="map-status" data-busy="@Busy.ToString()"><p class="import-status" role="status">@beatmapImportStatus</p>
             <p class="selection-status" role="status">@selectionStatus</p></div>
         <div class="select-grid">
         <aside class="details-wedge">
@@ -904,7 +906,7 @@ THE SOFTWARE.
             keyBindingStore = await BrowserKeyBindingStore.CreateAsync(Records);
             persistence = await osu.Game.Database.Persistence.GamePersistence.CreateAsync(Records, settingsStore);
             beatmapCatalog = persistence.Beatmaps;
-            highlight = beatmapCatalog.Beatmaps.FirstOrDefault();
+            highlight = FilteredSets.SelectMany(set => Choices(set.Id)).FirstOrDefault();
             savedScores = persistence.Scores.Values.OrderByDescending(item => item.Date).ToArray();
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
             keyBindingStatus = "Browser key bindings loaded";
@@ -934,6 +936,7 @@ THE SOFTWARE.
 
             await module.InvokeVoidAsync("setGameplayActive", Diagnostics);
             await InitialiseNumbers(module);
+            await LoadInterfaceAssets();
             gameStatus = "initialising BrowserGameHost";
             StateHasChanged();
             gameHost = new WebGameHost("osu-web");
@@ -1112,7 +1115,7 @@ THE SOFTWARE.
             await beatmapCatalog.SaveSetAsync(package.Set, package.Beatmaps);
             modeFilter = -1;
             songSearch = "";
-            highlight = package.Beatmaps.FirstOrDefault();
+            highlight = Choices(package.Set.Id).FirstOrDefault() ?? package.Beatmaps.FirstOrDefault();
             songPage = FilteredSets.TakeWhile(item => item.Id != package.Set.Id).Count() / 20;
             beatmapCatalogStatus = $"{beatmapCatalog.Sets.Count} sets / {beatmapCatalog.Beatmaps.Count} difficulties restored";
             beatmapImportStatus = $"{package.Set.Artist} — {package.Set.Title} · 난이도 {package.Beatmaps.Count}개를 가져왔어요.";
@@ -1199,6 +1202,42 @@ THE SOFTWARE.
     {
         rendererStatus = renderer;
         return InvokeAsync(StateHasChanged);
+    }
+
+    // Menu/BackgroundScreenDefault, Sounds and HUD/ArgonCounterTextComponent.
+    // Read the original embedded files from the already loaded osu.Game.Resources.
+    private int artwork = System.Random.Shared.Next(8);
+    private async Task SendAsset(string key, string path)
+    {
+        if (module is null) return;
+        using var stream = osu.Game.Resources.OsuResources.ResourceAssembly.GetManifestResourceStream("osu.Game.Resources." + path);
+        if (stream is null) return;
+        byte[] bytes = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(bytes);
+        await module.InvokeVoidAsync("setInterfaceAsset", key, bytes);
+    }
+
+    private async Task NextArtwork()
+    {
+        artwork = artwork % 8 + 1;
+        await SendAsset("menu-art", $"Textures.Menu.menu-background-{artwork}.jpg");
+    }
+
+    private async Task LoadInterfaceAssets()
+    {
+        try
+        {
+            await NextArtwork();
+            foreach (string glyph in new[] { "0","1","2","3","4","5","6","7","8","9","percentage","dot","x","wireframes" })
+                await SendAsset("argon-" + glyph, $"Textures.Gameplay.Fonts.argon-counter-{glyph}.png");
+            await SendAsset("trail", "Textures.Cursor.cursortrail.png");
+            foreach (string sample in new[] { "osu-logo-select", "osu-logo-swoosh", "button-play-select", "button-default-select", "back-to-top" })
+                await SendAsset("sample-" + sample, $"Samples.Menu.{sample}.wav");
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("Using fallback interface assets: " + error.Message);
+        }
     }
 
     private static async Task InitialiseNumbers(IJSObjectReference host)

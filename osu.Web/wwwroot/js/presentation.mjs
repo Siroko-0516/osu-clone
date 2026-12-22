@@ -6,6 +6,12 @@ let previous,
   requestId = 0;
 const tap = new Audio(new URL("../media/tap.mp3", import.meta.url));
 tap.volume = 0.24;
+const samples = new Map();
+document.addEventListener('deck-sample', ({detail}) => {
+  const sound = new Audio(detail.url);
+  sound.volume = .35;
+  samples.set(detail.name, sound);
+});
 root.addEventListener("click", (event) => {
   if (
     !event.target.closest(
@@ -13,8 +19,13 @@ root.addEventListener("click", (event) => {
     )
   )
     return;
-  tap.currentTime = 0;
-  tap.play().catch(() => {});
+  const name = event.target.closest('.menu-disc')
+    ? (event.target.closest('.expanded') ? 'osu-logo-swoosh' : 'osu-logo-select')
+    : event.target.closest('.menu-play') ? 'button-play-select'
+    : event.target.closest('.menu-back,.selection-back') ? 'back-to-top' : 'button-default-select';
+  const sound = samples.get(name) ?? tap;
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
 });
 document.addEventListener("keydown", (event) => {
   if (
@@ -194,6 +205,9 @@ function locate(event) {
   const rect = event.target.getBoundingClientRect();
   cursor.style.transform = 'translate3d(' + (event.clientX - rect.left) + 'px,' +
     (event.clientY - rect.top) + 'px,0)';
+  if (!reducedMotion.matches && event.type === "pointermove") {
+    leaveTrail(event.target.parentNode, event.clientX - rect.left, event.clientY - rect.top);
+  }
   cursor.classList.toggle("pressed", down);
   cursor.classList.add("visible");
 }
@@ -209,3 +223,27 @@ for (const name of ["pointerup", "pointercancel", "blur"]) {
 root.addEventListener("pointerout", event => {
   if (event.target.matches(".canvas-panel canvas")) cursor?.classList.remove("visible");
 });
+
+// Bounded sprite pool using the same texture as ArgonCursorTrail.
+let lastX, lastY, lastTick = 0, nextTrail = 0;
+function leaveTrail(panel, x, y) {
+  const trail = panel.querySelector('.argon-trail');
+  if (!trail) return;
+  const now = performance.now();
+  const length = Math.hypot(x-lastX,y-lastY);
+  if (now-lastTick < 80 && length > 2) {
+    const count = Math.min(8,Math.ceil(length / 6));
+    for (let i=1; i<=count; ++i) {
+      let node = trail.children[nextTrail];
+      if (!node) {
+        node = document.createElement('i');
+        trail.appendChild(node);
+      }
+      nextTrail = (nextTrail+1)%36;
+      node.style.transform = 'translate('+(lastX+(x-lastX)*i/count)+'px,'+(lastY+(y-lastY)*i/count)+'px)';
+      for (const animation of node.getAnimations()) animation.cancel();
+      node.animate([{opacity:.8},{opacity:0}],{duration:105,easing:'ease-out'});
+    }
+  }
+  lastX=x; lastY=y; lastTick=now;
+}

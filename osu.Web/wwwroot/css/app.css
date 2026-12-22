@@ -473,3 +473,109 @@ body{background:#151621;color:#f6f8ff}
  .mods-sheet{padding:15px}
 }
 @media(max-width:520px){.mod-grid{grid-template-columns:1fr}.mod-grid button{padding:8px 10px}}
+
+/* Screens/Menu/ButtonSystem and ButtonArea, scaled in game coordinates.
+   100 high, 140 wide, with 20 of shear. Logo covers the nearest edges. */
+body{--cover:var(--chart-image,var(--menu-art,url('../media/bg.jpg')))}
+.app-shell[data-scene=home] .deck{
+ --button:min(14vh,10.4vw);--logo:calc(var(--button)*2.35);
+ --axis:calc(50% - var(--button)*1.28);
+ background:var(--menu-art,var(--cover)) center/cover;
+}
+.app-shell[data-scene=home] .deck:before{background:linear-gradient(#18142020,#1814200c 70%,#100b183d)}
+.deck .tri-field i{background:#ffffff0c;animation-duration:24s}
+.deck .menu-disc:before,.deck .menu-disc:after{display:none}
+.app-shell[data-scene=home] .menu-disc{width:min(66vh,78vw);outline:none;left:50%;top:50%;transition:width .52s cubic-bezier(.18,.9,.24,1),left .53s cubic-bezier(.18,.9,.24,1)}
+.app-shell[data-scene=home] .menu-disc img{filter:drop-shadow(0 6px 5px #10082142)}
+.app-shell[data-scene=home] .expanded .menu-disc{width:var(--logo);left:var(--axis);transition-duration:.24s}
+.app-shell[data-scene=home] .expanded.solo{--axis:50%}
+.app-shell[data-scene=home] .deck .ribbon{
+  position:absolute;inset:50% 0 auto;transform:translateY(-50%);display:flex;flex-wrap:nowrap;justify-content:flex-start;
+  height:var(--button);padding:0 0 0 calc(var(--axis) + var(--logo)*.38);box-shadow:0 1px 8px #100a182e;
+  background:#323232;gap:0;animation:spread .32s cubic-bezier(.17,.89,.25,1) both
+}
+@keyframes spread{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0)}}
+.app-shell[data-scene=home] .deck .ribbon :is(button,.import-button){
+ height:100%;width:calc(var(--button)*1.4);flex:0 0 calc(var(--button)*1.4);
+ border-radius:0;transform:skewX(-11.31deg);padding:0;box-shadow:-2px 0 6px #100d2830;
+ color:#fff;font-size:calc(var(--button)*.151);font-weight:500;text-shadow:0 1px 3px #160a2a33;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--button)*.13);line-height:1.1
+}
+.deck .ribbon b{font-size:calc(var(--button)*.32)}
+.deck .ribbon b svg{width:1em;height:1em}
+.app-shell[data-scene=home] .deck .ribbon :is(.menu-options,.menu-back){position:absolute;left:calc(var(--axis) - var(--logo)*.38 - var(--button)*1.4);top:0}
+.deck .ribbon .enter-songs{background:#6644cc}
+.app-shell[data-scene=home] .deck .ribbon .menu-play,.app-shell[data-scene=home] .deck .ribbon .enter-songs{padding-left:calc(var(--button)*.16)}
+@media(hover:hover){.app-shell[data-scene=home] .deck .ribbon :is(.menu-play,.menu-browse,.import-button,.enter-songs):hover{flex-basis:calc(var(--button)*1.72)}}
+.app-shell[data-scene=home]:has(.deck:not(.expanded)) .app-header{visibility:hidden;opacity:0;transform:translateY(-100%)}
+.app-shell:is([data-scene=home],[data-scene=select],[data-scene=result]) .app-header{
+ height:var(--nav);margin:0;background:#17171ae6;padding:0 12px;justify-content:flex-start;gap:6px;
+ transition:opacity .2s,transform .23s;box-shadow:none;border:0
+}
+.app-shell:is([data-scene=home],[data-scene=select],[data-scene=result]){--nav:clamp(34px,5.7vh,50px);padding:0}
+.app-shell:is([data-scene=home],[data-scene=select],[data-scene=result]) .session-brand :is(span,small){display:none}
+.app-shell:is([data-scene=home],[data-scene=select],[data-scene=result]) .session-brand img{width:calc(var(--nav)*.8)}
+.app-shell:is([data-scene=home],[data-scene=select],[data-scene=result]) .header-actions button{font-size:17px;width:var(--nav);padding:0;text-align:center}
+[data-scene=home] .deck .ticker{position:absolute;top:auto;bottom:12px;left:14px;right:auto;gap:8px;padding:0;z-index:3;min-height:0;font-size:12px;text-shadow:0 1px 4px black}
+[data-scene=home] .deck .ticker .quick-start{background:#1a162290;color:#fff;box-shadow:none;border-radius:5px;padding:9px 14px;font-size:12px}
+.deck .ticker>span{display:none}
+.deck .ticker-play{max-width:36vw}
+.deck .menu-hint{position:absolute;bottom:16px;left:auto;right:4%;padding:0;background:none;font-size:12px;text-shadow:0 1px 4px #111}
+.deck .change-art{position:absolute;right:0;bottom:8px;border:none;border-radius:5px 0 0 5px;background:#14122050;color:#fff8;padding:10px}
+.deck .change-art:hover{color:white;background:#121020c0}
+@media(max-width:700px){
+ .app-shell[data-scene=home] .deck{--button:min(17vh,10.5vw)}
+ .deck .menu-hint{bottom:56px;left:0;right:0}
+ .app-shell[data-scene=home] .deck .ribbon :is(button,.import-button){font-size:clamp(9px,1.9vw,13px)}
+ .deck .ribbon b{font-size:clamp(13px,3.6vw,24px)}
+}
+
+/* ArgonCounterTextComponent uses a common outline behind each glyph. */
+.argon-digits{display:none}
+.has-argon .gameplay-hud .numeric-fallback{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.has-argon .argon-digits{display:flex;align-items:flex-end;justify-content:flex-end;filter:drop-shadow(0 1px 2px #0004)}
+.argon-digits i{display:block;position:relative;width:.68em;height:1em;margin-left:-.04em;background:var(--face) center/100% 100% no-repeat}
+.argon-digits i:before{content:"";position:absolute;inset:0;background:var(--argon-wireframes) center/100% 100% no-repeat;opacity:.25}
+.hud-accuracy .g-dot,.hud-accuracy .g-dot~i:not(.g-percentage),.hud-combo .g-x{font-size:.5em}
+.gameplay-hud .hud-score{isolation:isolate}
+.gameplay-hud .hud-score:before,.gameplay-hud .hud-score:after{content:"";position:absolute;inset:-10% -13% -22% -50%;transform:skew(-18deg);background:linear-gradient(90deg,#60d2ff47,#69d8ff09);z-index:-1}
+.gameplay-hud .hud-score:after{right:-22%;background:linear-gradient(90deg,#57daff28,#57daff12)}
+.argon-trail{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;overflow:hidden;z-index:4}
+.argon-trail i{position:absolute;top:-12px;left:-12px;width:24px;height:24px;opacity:0;background:var(--trail) center/contain no-repeat}
+
+/* Solo song select. Keep panel and difficulty rows on a 72 / 45 / 3 grid. */
+.app-shell[data-scene=select]{background:linear-gradient(103deg,#14121bc9 39%,#181620eb 39.1%,#1a1823e8),var(--cover) center/cover fixed}
+.song-library .mode-strip{display:none}
+.song-library .filters select,.song-library .filters button{background:#363340;border-radius:6px}
+.song-library .carousel .song-card{background:none;box-shadow:none;padding:0;position:relative;display:block;overflow:visible}
+.song-library .carousel .song-card .song-art{position:absolute;top:5px;left:6px;width:64px;height:62px;z-index:1;border:0;background:#191823aa}
+.song-library .current .song-art{background:linear-gradient(#1114,#1118),var(--cover) center/cover!important}
+.carousel .song-content{position:relative;width:100%;padding:0;display:block}
+.carousel .song-content:before{content:"";position:absolute;inset:0 0 auto;height:72px;border-radius:14px 0 0 14px;background:linear-gradient(110deg,#424052,#2b2936);box-shadow:0 2px 4px #0003}
+.carousel .current .song-content:before{background:linear-gradient(110deg,#555064,#353141);box-shadow:inset 4px 0 #ffce61,0 2px 6px #0004}
+.carousel .song-content :is(h2,.eyebrow,.muted){position:relative;margin:0 8px 0 82px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.carousel .song-content .eyebrow{height:22px;padding-top:6px;letter-spacing:.05em;color:#e2ddec}
+.carousel .song-content h2{height:26px}
+.carousel .song-content .song-start{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.carousel .song-content .muted{height:24px}
+.carousel .difficulty-list{padding:3px 0 0 6%;margin:0}
+.carousel .difficulty-list .difficulty-actions{background:#34313ff5;min-height:45px;border-radius:12px 0 0 12px}
+.carousel .difficulty-actions.chosen{background:#544652;box-shadow:inset 4px 0 #ffcc62;color:#ffe39c;transform:translateX(-4%)}
+.carousel .difficulty-actions .preview-button{border:0;color:#fff9;background:#fff1}
+.carousel .difficulty-actions .preview-button:hover{color:white;background:#fff3}
+@media(min-width:761px){
+ [data-scene=select] .select-grid{margin:0;grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:1vw}
+ .select-grid .song-library{padding-left:2vw}
+ .song-library>:not(.carousel){margin-right:1.5vw}
+ .select-grid .carousel{padding-right:0;overflow:auto}
+ .details-wedge{padding-right:2vw}
+ .details-wedge>:not(.wedge-title){margin-left:2vw}
+ [data-scene=select] .details-wedge .wedge-title{border:0;border-radius:0;clip-path:polygon(0 0,100% 0,90% 100%,0 100%);padding:2vw 12% 2vw 2vw}
+ .selection-footer .footer-start img{width:calc(var(--bar)*1.82);margin-top:calc(var(--bar)*-.16)}
+ .selection-footer .footer-start{overflow:visible}
+}
+@media(max-width:760px){
+ .song-library .carousel .song-card{margin-left:4px}
+ .carousel .difficulty-list{padding-left:4%}
+}
+@media(min-width:761px){.select-grid .carousel:after{content:"";display:block;height:calc(var(--bar)*.65);flex:none}}

@@ -799,3 +799,21 @@ function drawJudgement(ctx, x, y, diameter, kind, elapsed) {
     ctx.fillText(judgementText[kind],0,0);
     ctx.restore();
 }
+
+// Original assets are already in the client's resource assembly. Each local
+// blob URL is reused by the HUD until replaced, including across retries.
+const interfaceAssets = new Map();
+export function setInterfaceAsset(key, bytes) {
+    const type = key === 'menu-art' ? 'image/jpeg' : key.startsWith('sample-') ? 'audio/wav' : 'image/png';
+    const url = URL.createObjectURL(new Blob([bytes], {type}));
+    const previous = interfaceAssets.get(key);
+    interfaceAssets.set(key,url);
+    if (type === 'audio/wav') {
+        document.dispatchEvent(new CustomEvent('deck-sample',{detail:{name:key.slice(7),url}}));
+    } else {
+        document.body.style.setProperty('--'+key, 'url("'+url+'")');
+        if (key === 'argon-wireframes' && interfaceAssets.has('argon-9'))
+            document.body.classList.add('has-argon');
+    }
+    if (previous) URL.revokeObjectURL(previous);
+}
